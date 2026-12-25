@@ -1,19 +1,28 @@
 package software.ulpgc.chess.infrastructure;
 
-import io.javalin.Javalin;
+import software.ulpgc.chess.infrastructure.adapters.HttpMatchesService;
+import software.ulpgc.chess.infrastructure.adapters.HttpPlayersService;
+import software.ulpgc.chess.infrastructure.adapters.JsonServiceClient;
+import software.ulpgc.chess.infrastructure.adapters.SqliteGameStore;
+
+import java.net.http.HttpClient;
+import java.nio.file.Path;
+import java.time.Clock;
 
 public class Main {
 
     static void main(String[] args) {
         int port = Integer.parseInt(args[0]);
         String nodeId = args[1];
-        createApp(nodeId).start(port);
-    }
+        Path database = Path.of(args[2]);
+        JsonServiceClient gateway = new JsonServiceClient(HttpClient.newHttpClient(), args[3]);
 
-    static Javalin createApp(String nodeId) {
-        return Javalin.create(config -> {
-            config.routes.before(context -> context.header("X-Node", nodeId));
-            config.routes.get("/health", context -> context.result("OK"));
-        });
+        new GameService(
+                nodeId,
+                SqliteGameStore.at(database),
+                new HttpPlayersService(gateway),
+                new HttpMatchesService(gateway),
+                Clock.systemUTC()
+        ).createApp().start(port);
     }
 }
