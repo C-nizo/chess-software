@@ -11,7 +11,7 @@ El proyecto está en construcción. Este documento crece con cada incremento y s
 
 ## Módulos
 
-- `applications/game-service`: servicio web de partidas. Contiene el dominio de ajedrez completo; por HTTP sólo ofrece de momento la comprobación de estado `GET /health`.
+- `applications/game-service`: servicio web de partidas. Contiene el dominio de ajedrez, guarda las partidas en SQLite y valida cada jugada.
 
 ## Pruebas
 
@@ -21,13 +21,66 @@ mvn test
 
 ## Ejecutar game-service
 
-Los argumentos son el puerto y el identificador de la instancia, que se devuelve en la cabecera `X-Node`.
+Los argumentos son el puerto, el identificador de la instancia, el archivo de la base de datos y la dirección de entrada a los demás servicios. La base de datos se crea sola si no existe.
 
 ```shell
 mvn package
-java -jar applications/game-service/target/game-service-1.0-SNAPSHOT.jar 8083 game-1
+java -jar applications/game-service/target/game-service-1.0-SNAPSHOT.jar 8083 game-1 data/games.db http://localhost:8090
 curl -i http://localhost:8083/health
 ```
+
+`game-service` consulta la sesión y la sala a otros dos servicios que todavía no están implementados. Hasta entonces sólo responde `/health`; las demás rutas devuelven 503.
+
+### Contrato HTTP
+
+Todas las rutas de partidas exigen la cabecera `Authorization: Bearer <token>`. El identificador de la partida es el de su sala.
+
+| Método y ruta | Uso | Respuesta |
+|---|---|---|
+| `PUT /games/{id}` | Un participante inicia la partida de una sala completa | 201 al crearla, 200 si ya existía; estado |
+| `GET /games/{id}` | Consultar la partida | 200; estado |
+| `GET /games/{id}/legal-moves?from=e2` | Consultar los destinos válidos de una pieza | 200; `version` y `destinations` |
+| `POST /games/{id}/moves` | Un participante mueve en su turno | 200; estado |
+| `GET /games/{id}/history` | Consultar los movimientos y la posición tras cada uno | 200; histórico |
+
+Cuerpo de un movimiento. `expectedVersion` es la versión que veía el jugador y `promotion` (`q`, `r`, `b` o `n`) sólo se envía al coronar:
+
+```json
+{"from": "e2", "to": "e4", "expectedVersion": 0}
+```
+
+Estado de una partida. `turn` es `WHITE` o `BLACK`; `status` es `ACTIVE`, `CHECK`, `CHECKMATE` o `STALEMATE`; `position` está en FEN:
+
+```json
+{
+  "id": "room-1",
+  "white": "player-1",
+  "black": "player-2",
+  "createdAt": "2026-12-25T10:00:00Z",
+  "version": 1,
+  "turn": "BLACK",
+  "status": "ACTIVE",
+  "position": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1"
+}
+```
+
+Los errores tienen la forma `{"error": "ILLEGAL_MOVE"}` y nunca modifican la partida:
+
+| Código | Errores |
+|---|---|
+| 400 | `INVALID_REQUEST` |
+| 401 | `INVALID_SESSION` |
+| 403 | `NOT_A_PARTICIPANT` |
+| 404 | `GAME_NOT_FOUND`, `ROOM_NOT_FOUND` |
+| 409 | `ROOM_NOT_READY`, `VERSION_CONFLICT`, `GAME_FINISHED`, `NOT_YOUR_TURN`, `ILLEGAL_MOVE` |
+| 500 | `INTERNAL_ERROR` |
+| 503 | `SERVICE_UNAVAILABLE` |
+
+Cualquier usuario con sesión que conozca el código puede consultar la partida, pero sólo sus dos participantes pueden iniciarla o mover.
+
+### Persistencia
+
+La tabla `games` guarda el identificador, la versión, la fecha de actualización y la partida en JSON: jugadores, fecha de creación, posición inicial y movimientos. Al recuperarla se repiten los movimientos y se validan de nuevo. Un movimiento sólo se guarda si la versión almacenada es la inmediatamente anterior, así que de dos jugadas simultáneas se acepta una.
 
 ## Dominio de ajedrez
 
