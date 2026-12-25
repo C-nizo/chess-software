@@ -41,7 +41,7 @@ Pertenecen a una misma partida jugada con tres ventanas y usuarios ficticios.
 
 **Reproducción de la partida terminada**
 
-![Posición tras el movimiento 9 de 13](docs/images/reproduccion.png)
+![Posición tras el movimiento 10 de 13, resaltado en la lista](docs/images/reproduccion.png)
 
 ## Requisitos y dependencias
 
@@ -553,7 +553,7 @@ El único argumento es la dirección de entrada a los servicios. El cliente sól
 - **Mover:** al pulsar una pieza se marcan sus destinos válidos, que calcula `game-service`. Al coronar se elige la pieza.
 - **Recuperar una partida:** el jugador inicia sesión y vuelve a escribir el código. El cliente consulta primero la sala y, si ya tiene plaza, continúa con su color sin volver a unirse.
 - **Observar:** cualquier otro usuario con el código sigue la partida en directo. No puede mover en la interfaz y `game-service` también lo rechaza.
-- **Reproducir:** al terminar la partida aparecen botones para ir al inicio, al movimiento anterior, al siguiente y al final. También sirven las teclas Inicio, izquierda, derecha y Fin. Pueden usarlo los jugadores y los espectadores, y vuelve a estar disponible al entrar otra vez con el código.
+- **Reproducir:** al terminar la partida aparecen botones para ir al inicio, al movimiento anterior, al siguiente y al final. También sirven las teclas Inicio, izquierda, derecha y Fin. Al pulsar un movimiento de la lista, de blancas o de negras, se salta a su posición y queda resaltado. Pueden usarlo los jugadores y los espectadores, y vuelve a estar disponible al entrar otra vez con el código.
 - **Versión:** cada jugada se envía con la versión de la posición que se ve en pantalla. Si la partida ha cambiado, el servicio la rechaza y hay que volver a mover.
 - **Errores:** si se pierde la conexión, la partida sigue visible con un aviso y el cliente vuelve a intentarlo.
 
@@ -565,14 +565,14 @@ El único argumento es la dirección de entrada a los servicios. El cliente sól
 mvn test
 ```
 
-Son 263 y no necesitan Docker ni otros servicios. GitHub Actions las repite en cada publicación.
+Son 266 y no necesitan Docker ni otros servicios. GitHub Actions las repite en cada publicación.
 
 | Módulo | Pruebas | Qué comprueban |
 |---|---|---|
 | `game-service` | 147 | Reglas, conteo de jugadas legales frente a valores conocidos, FEN, casos de uso, API, persistencia y reinicio |
 | `players-service` | 46 | Registro, sesiones, baja, contraseñas y API |
 | `matches-service` | 26 | Salas, uniones simultáneas y API |
-| `chess-client` | 44 | Interacciones, reproducción e interfaz con un doble del servidor, y adaptador HTTP |
+| `chess-client` | 47 | Interacciones, reproducción e interfaz con un doble del servidor, y adaptador HTTP |
 
 Los dobles de prueba sustituyen puertos sin cambiar el núcleo: `InMemoryGameStore` por SQLite y `FakeChessService` por los servicios web.
 
@@ -586,7 +586,7 @@ Se ha ejecutado desde un clon limpio, con los comandos de este documento y tres 
 4. Se arrancan de nuevo con los mismos archivos. Las tres ventanas continúan con todos los movimientos y la sesión abierta.
 5. La partida termina en jaque mate. Un jugador cierra su ventana, vuelve a entrar con el código y la recupera con su color.
 6. El histórico devuelve los trece movimientos y la posición tras cada uno.
-7. Los tres recorren la partida terminada hacia atrás y hacia delante, cada uno a su ritmo y sin modificarla.
+7. Los tres recorren la partida terminada hacia atrás y hacia delante, también pulsando cada movimiento de la lista, cada uno a su ritmo y sin modificarla.
 
 ### Peticiones rechazadas
 
