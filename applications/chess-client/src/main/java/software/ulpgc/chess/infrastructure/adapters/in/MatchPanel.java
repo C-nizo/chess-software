@@ -125,7 +125,7 @@ class MatchPanel extends JPanel {
 
     private void select(Square square) {
         clearSelection();
-        if (match.canMoveFrom(square)) {
+        if (shown.filter(state -> match.canMoveFrom(state, square)).isPresent()) {
             selected = Optional.of(square);
             UiTask.run(games.destinationsFrom(match, square), found -> showDestinations(square, found), this::actionFailed);
         }
@@ -140,20 +140,21 @@ class MatchPanel extends JPanel {
     }
 
     private void moveTo(Destination destination) {
+        GameState seen = shown.orElseThrow();
         Square from = selected.orElseThrow();
         if (destination.promotions().isEmpty()) {
-            move(new Move(from, destination.to(), Optional.empty()));
+            move(seen, new Move(from, destination.to(), Optional.empty()));
             return;
         }
         promotions.choose(destination.promotions())
-                .ifPresent(piece -> move(new Move(from, destination.to(), Optional.of(piece))));
+                .ifPresent(piece -> move(seen, new Move(from, destination.to(), Optional.of(piece))));
     }
 
-    private void move(Move move) {
+    private void move(GameState seen, Move move) {
         isMoving = true;
         clearSelection();
         paintBoard();
-        UiTask.run(games.move(match, move), this::moved, this::moveFailed);
+        UiTask.run(games.move(match, seen, move), this::moved, this::moveFailed);
     }
 
     private void moved(GameState state) {

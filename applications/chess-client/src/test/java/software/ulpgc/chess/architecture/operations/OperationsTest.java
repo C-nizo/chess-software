@@ -95,10 +95,10 @@ class OperationsTest {
     @Test
     void resumedMatchContinuesFromTheStoredState() {
         Match match = startedBy(alice);
-        games.move(match, move("e2", "e3")).join();
+        games.move(match, seenIn(match), move("e2", "e3")).join();
         Match resumed = rooms.enter(bob, CODE.value()).join();
         assertEquals(1, games.refresh(resumed).join().orElseThrow().version());
-        assertTrue(resumed.canMoveFrom(Square.at("e7")));
+        assertTrue(resumed.canMoveFrom(seenIn(resumed), Square.at("e7")));
         assertEquals(List.of(move("e2", "e3")), games.movesOf(resumed).join());
     }
 
@@ -109,8 +109,8 @@ class OperationsTest {
         assertEquals(Optional.empty(), games.refresh(watching).join());
         games.refresh(rooms.enter(alice, CODE.value()).join()).join();
         assertEquals(Optional.of(initialState()), games.refresh(watching).join());
-        assertFalse(watching.canMoveFrom(Square.at("e2")));
-        assertFalse(watching.canMoveFrom(Square.at("e7")));
+        assertFalse(watching.canMoveFrom(seenIn(watching), Square.at("e2")));
+        assertFalse(watching.canMoveFrom(seenIn(watching), Square.at("e7")));
         assertEquals(0, service.joins());
     }
 
@@ -125,19 +125,28 @@ class OperationsTest {
     @Test
     void playersOnlyMoveTheirPiecesOnTheirTurn() {
         Match match = startedBy(alice);
-        assertTrue(match.canMoveFrom(Square.at("e2")));
-        assertFalse(match.canMoveFrom(Square.at("e7")));
-        assertFalse(match.canMoveFrom(Square.at("e4")));
-        games.move(match, move("e2", "e3")).join();
-        assertFalse(match.canMoveFrom(Square.at("e3")));
+        assertTrue(match.canMoveFrom(seenIn(match), Square.at("e2")));
+        assertFalse(match.canMoveFrom(seenIn(match), Square.at("e7")));
+        assertFalse(match.canMoveFrom(seenIn(match), Square.at("e4")));
+        games.move(match, seenIn(match), move("e2", "e3")).join();
+        assertFalse(match.canMoveFrom(seenIn(match), Square.at("e3")));
     }
 
     @Test
     void ignoresResponsesOlderThanTheLatestState() {
         Match match = startedBy(alice);
-        GameState moved = games.move(match, move("e2", "e3")).join();
+        GameState moved = games.move(match, seenIn(match), move("e2", "e3")).join();
         assertEquals(moved, match.update(initialState()));
         assertEquals(Optional.of(moved), match.latest());
+    }
+
+    @Test
+    void rejectsMovesDecidedOnAnOlderPosition() {
+        Match match = startedBy(alice);
+        GameState seen = seenIn(match);
+        games.move(match, seen, move("e2", "e3")).join();
+        assertFailure(Failure.VERSION_CONFLICT, games.move(match, seen, move("e3", "e4")));
+        assertEquals(List.of(move("e2", "e3")), service.moves());
     }
 
     @Test
@@ -145,7 +154,7 @@ class OperationsTest {
         Match match = Match.playing(alice, new Room(CODE, alice.player(), Optional.of(bob.player())));
         GameState state = initialState();
         match.update(new GameState(state.white(), state.black(), 1, Side.White, GameStatus.Checkmate, state.board()));
-        assertFalse(match.canMoveFrom(Square.at("e2")));
+        assertFalse(match.canMoveFrom(seenIn(match), Square.at("e2")));
     }
 
     private Match startedBy(Session session) {
@@ -153,6 +162,10 @@ class OperationsTest {
         Match match = rooms.enter(session, CODE.value()).join();
         games.refresh(match).join();
         return match;
+    }
+
+    private GameState seenIn(Match match) {
+        return match.latest().orElseThrow();
     }
 
     private Move move(String from, String to) {

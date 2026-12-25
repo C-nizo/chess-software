@@ -47,12 +47,8 @@ public class Match {
         return latest;
     }
 
-    public boolean canMoveFrom(Square square) {
-        return latest()
-                .filter(state -> !state.status().isFinished())
-                .filter(state -> side.equals(Optional.of(state.turn())))
-                .flatMap(state -> state.board().pieceAt(square))
-                .filter(piece -> side.equals(Optional.of(piece.side())))
-                .isPresent();
+    public boolean canMoveFrom(GameState seen, Square square) {
+        boolean isMyTurn = !seen.status().isFinished() && side.equals(Optional.of(seen.turn()));
+        return isMyTurn && seen.board().pieceAt(square).filter(piece -> piece.side() == seen.turn()).isPresent();
     }
 }

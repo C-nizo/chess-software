@@ -28,9 +28,8 @@ public class GameOperation implements GameInteraction {
     }
 
     @Override
-    public CompletableFuture<GameState> move(Match match, Move move) {
-        int version = match.latest().map(GameState::version).orElse(0);
-        return service.move(match.session(), match.code(), move, version).thenApply(match::update);
+    public CompletableFuture<GameState> move(Match match, GameState seen, Move move) {
+        return service.move(match.session(), match.code(), move, seen.version()).thenApply(match::update);
     }
 
     @Override

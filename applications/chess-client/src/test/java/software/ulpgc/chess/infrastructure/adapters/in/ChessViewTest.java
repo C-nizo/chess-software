@@ -107,13 +107,7 @@ class ChessViewTest {
 
     @Test
     void asksForThePromotionPiece() throws Exception {
-        FakeChessService promoting = new FakeChessService() {
-            @Override
-            public CompletableFuture<List<Destination>> findDestinations(Session session, RoomCode code, Square from) {
-                return CompletableFuture.completedFuture(
-                        List.of(new Destination(Square.at("e3"), List.of(PieceType.Queen, PieceType.Knight))));
-            }
-        };
+        FakeChessService promoting = promotingService();
         MatchPanel panel = panelFor("alice", promoting);
         waitUntil(() -> textOf(panel, "status").equals("Es tu turno."));
         press(panel, "e2");
@@ -121,6 +115,24 @@ class ChessViewTest {
         press(panel, "e3");
         waitUntil(() -> !promoting.moves().isEmpty());
         assertEquals(Optional.of(PieceType.Knight), onScreen(promoting::moves).getFirst().promotion());
+    }
+
+    @Test
+    void sendsTheVersionOfThePositionOnScreen() throws Exception {
+        FakeChessService promoting = promotingService();
+        Match match = matchFor("alice", promoting);
+        MatchPanel panel = panelFor(match, promoting, 60_000, options -> {
+            GameState unseen = new GameState(new PlayerId("alice"), new PlayerId("bob"), 2, Side.White, GameStatus.Active, initialState().board());
+            promoting.setGame(unseen);
+            match.update(unseen);
+            return Optional.of(options.getFirst());
+        });
+        waitUntil(() -> textOf(panel, "status").equals("Es tu turno."));
+        press(panel, "e2");
+        waitUntil(() -> viewOf(panel).isDestination(Square.at("e3")));
+        press(panel, "e3");
+        waitUntil(() -> textOf(panel, "notice").equals(FailureText.of(Failure.VERSION_CONFLICT)));
+        assertEquals(List.of(), onScreen(promoting::moves));
     }
 
     @Test
@@ -173,13 +185,32 @@ class ChessViewTest {
         return panelFor(alias, service);
     }
 
+    private FakeChessService promotingService() {
+        return new FakeChessService() {
+            @Override
+            public CompletableFuture<List<Destination>> findDestinations(Session session, RoomCode code, Square from) {
+                return CompletableFuture.completedFuture(
+                        List.of(new Destination(Square.at("e3"), List.of(PieceType.Queen, PieceType.Knight))));
+            }
+        };
+    }
+
     private MatchPanel panelFor(String alias, FakeChessService service) throws Exception {
+        return panelFor(matchFor(alias, service), service, REFRESH_MILLIS, options -> Optional.of(options.getLast()));
+    }
+
+    private Match matchFor(String alias, FakeChessService service) throws Exception {
         return onScreen(() -> {
             service.setRoom("alice", "bob");
             Session session = sessionOf(alias);
             RoomOperation rooms = new RoomOperation(service);
-            Match match = (alias.equals("carol") ? rooms.watch(session, CODE.value()) : rooms.enter(session, CODE.value())).join();
-            MatchPanel panel = new MatchPanel(match, new GameOperation(service), options -> Optional.of(options.getLast()), REFRESH_MILLIS, () -> {}, () -> {});
+            return (alias.equals("carol") ? rooms.watch(session, CODE.value()) : rooms.enter(session, CODE.value())).join();
+        });
+    }
+
+    private MatchPanel panelFor(Match match, FakeChessService service, int refreshMillis, PromotionChooser promotions) throws Exception {
+        return onScreen(() -> {
+            MatchPanel panel = new MatchPanel(match, new GameOperation(service), promotions, refreshMillis, () -> {}, () -> {});
             panels.add(panel);
             return panel;
         });
