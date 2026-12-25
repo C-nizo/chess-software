@@ -1,28 +1,99 @@
 # chess-software
 
-Sistema de salas para jugar al ajedrez entre dos usuarios, desarrollado como proyecto individual de Ingeniería del Software 2.
+Sistema de salas para jugar al ajedrez entre dos usuarios desde aplicaciones distintas, desarrollado como proyecto individual de Ingeniería del Software 2 (ULPGC).
 
-El proyecto está en construcción. Este documento crece con cada incremento y sólo describe lo que ya funciona.
+## Objetivo
 
-## Requisitos
+Dos personas se encuentran en una sala mediante un código, juegan una partida completa y pueden recuperarla más tarde. El servidor decide qué jugadas son válidas y conserva cada partida con sus movimientos. La interfaz muestra el tablero y envía lo que hace el jugador.
+
+El sistema tiene tres servicios web independientes, una aplicación de escritorio y una entrada común con descubrimiento y balanceo de carga.
+
+## Idea propia: modo espectador
+
+Cualquier usuario con el código de una sala puede **observar la partida en directo** sin ocupar plaza ni poder mover.
+
+- **Por qué:** en ajedrez es habitual seguir partidas ajenas, y las salas de dos plazas no lo permitían.
+- **Cómo:** el espectador consulta el mismo estado e histórico que los jugadores, así que no hay una segunda versión de la partida que pueda quedar desactualizada.
+- **Seguridad:** la interfaz no le deja mover y, aunque enviara la petición por su cuenta, `game-service` responde `NOT_A_PARTICIPANT`. El jugador se identifica siempre por su sesión, nunca por un dato de la petición.
+- **Dónde está:** `RoomOperation.watch` y `Match.watching` en el cliente; `AddMoveOperation` y `Participants` en `game-service`.
+
+![Un tercer usuario observa la partida](docs/images/espectador.png)
+
+## Capturas
+
+Pertenecen a una misma partida jugada con tres ventanas y usuarios ficticios.
+
+**Creación de una sala**
+
+![Sala creada, esperando al segundo jugador](docs/images/sala-creada.png)
+
+**Unión con el código**
+
+![El segundo jugador escribe el código](docs/images/unirse-a-sala.png)
+
+**Tablero en juego, con los destinos válidos del caballo**
+
+![Tablero con una pieza seleccionada](docs/images/tablero.png)
+
+**Partida terminada y su registro de movimientos**
+
+![Jaque mate y lista de movimientos](docs/images/partida-terminada.png)
+
+## Requisitos y dependencias
 
 - JDK 27
 - Maven 3.9 o posterior, ejecutándose con ese JDK
 - Docker Desktop con Docker Compose, para NGINX y Consul
 
-## Módulos
+Maven descarga las librerías. Sus versiones se fijan una sola vez en `pom.xml`:
 
-- `applications/players-service`: servicio web de usuarios, jugadores y sesiones.
-- `applications/matches-service`: servicio web de salas, donde se encuentran los dos jugadores.
-- `applications/game-service`: servicio web de partidas. Contiene el dominio de ajedrez, guarda las partidas en SQLite y valida cada jugada.
-- `applications/chess-client`: aplicación de escritorio para jugar, recuperar y observar partidas.
-- `load-balancer`: configuración de NGINX y Consul, por donde pasan todas las peticiones.
+| Dependencia | Versión | Uso |
+|---|---|---|
+| Javalin | 7.2.4 | API HTTP de los servicios |
+| Gson | 2.15.0 | Conversión a JSON y desde JSON |
+| SQLite JDBC | 3.54.1.0 | Persistencia |
+| JUnit | 5.11.4 | Pruebas |
 
-## Pruebas
+El cliente usa Swing y `HttpClient`, incluidos en el JDK.
 
-```shell
-mvn test
+## Estructura del proyecto
+
+```text
+applications/
+  players-service/   usuarios, jugadores y sesiones
+  matches-service/   salas donde se encuentran los dos jugadores
+  game-service/      dominio de ajedrez, partidas e histórico
+  chess-client/      aplicación de escritorio
+load-balancer/       configuración de NGINX y Consul
+docs/images/         capturas
 ```
+
+Cada aplicación es un módulo Maven sin dependencias de los demás y sigue la misma organización:
+
+```text
+architecture/        núcleo: sólo JDK y tipos propios
+  model/             conceptos del problema
+  domain/            reglas, sólo en game-service
+  operations/        casos de uso
+  ports/in/          cómo se invoca el núcleo
+  ports/out/         lo que el núcleo necesita del exterior
+infrastructure/
+  Main               arranque y elección de adaptadores
+  adapters/in/       HTTP en los servicios, Swing en el cliente
+  adapters/out/      SQLite, JSON, FEN, HTTP y Consul
+```
+
+| Clase | Responsabilidad |
+|---|---|
+| `Game`, `Position`, `Board` | Partida, posición y tablero |
+| `MoveValidator`, `Rule` | Validar una jugada con una lista de reglas |
+| `AddMoveOperation` | Caso de uso de mover: jugador, versión, turno, regla y guardado |
+| `SqliteGameStore` | Guardar y recuperar partidas |
+| `JoinRoomOperation`, `SqliteRoomStore` | Asignar la segunda plaza de una sala |
+| `RegisterUserOperation`, `OpenSessionOperation` | Registrar usuarios e iniciar sesión |
+| `ConsulServiceRegistrar` | Registrar cada instancia al arrancar |
+| `RoomOperation`, `GameOperation` | Interacciones del cliente: entrar, observar y mover |
+| `MatchPanel`, `BoardPanel` | Pantalla de partida y tablero |
 
 ## Ejecutar el sistema completo
 
@@ -80,12 +151,270 @@ Se detienen los servicios con `Ctrl+C` y después los contenedores. Las partidas
 docker compose -f load-balancer/compose.yaml down
 ```
 
-### Límites de la infraestructura
+## Arquitectura del sistema
 
-- Consul funciona en modo de desarrollo y no guarda los registros. Si se reinicia, hay que arrancar de nuevo los servicios.
-- Sólo `players-service` tiene réplica, y ambas instancias comparten un archivo del mismo equipo. Protege de la caída de un proceso, no de la del equipo.
-- Un servicio que se recupera tarda unos 10 segundos en volver a recibir peticiones.
-- `host.docker.internal` requiere Docker Desktop.
+```mermaid
+flowchart TB
+    client["chess-client<br/>Swing, una ventana por usuario"]
+    subgraph docker["Contenedores"]
+        consul["Consul :8500<br/>registro y salud"]
+        nginx["NGINX :8090<br/>entrada y balanceo"]
+    end
+    subgraph services["Servicios web"]
+        players1["players-service<br/>players-1 :8081"]
+        players2["players-service<br/>players-2 :8084"]
+        matches["matches-service<br/>matches-1 :8082"]
+        game["game-service<br/>game-1 :8083"]
+    end
+    playersDb[("players.db")]
+    matchesDb[("matches.db")]
+    gamesDb[("games.db")]
+
+    client -->|"HTTP y JSON"| nginx
+    nginx -->|"/players"| players1
+    nginx -->|"/players"| players2
+    nginx -->|"/matches"| matches
+    nginx -->|"/games"| game
+    services -.->|"consultas entre servicios"| nginx
+    services -.->|"registro"| consul
+    consul -.->|"/health"| services
+    nginx -.->|"DNS: instancias sanas"| consul
+    players1 --> playersDb
+    players2 --> playersDb
+    matches --> matchesDb
+    game --> gamesDb
+```
+
+Cada servicio es dueño de sus datos: ninguno abre la base de datos de otro ni importa sus clases. Las llamadas entre servicios también entran por NGINX, con el mismo descubrimiento y balanceo que las del cliente.
+
+| Parte | Responsabilidad |
+|---|---|
+| Cliente | Mostrar tablero, salas y avisos; recoger lo que hace el usuario; pedir el estado cada segundo. No contiene reglas de ajedrez ni accede a las bases de datos. |
+| Servicios | Identificar al usuario, asignar plazas, validar jugadas, controlar turnos y versiones, y guardar los datos. |
+
+### Recorrido de una jugada
+
+```mermaid
+sequenceDiagram
+    actor player as Jugador
+    participant client as chess-client
+    participant nginx as NGINX
+    participant game as game-service
+    participant players as players-service
+    participant db as games.db
+    player->>client: pulsa el destino
+    client->>nginx: POST /api/games/{id}/moves
+    nginx->>game: POST /games/{id}/moves
+    game->>nginx: GET /api/players/sessions/me
+    nginx->>players: GET /players/sessions/me
+    players-->>game: jugador de la sesión, a través de NGINX
+    game->>db: cargar la partida
+    game->>game: participante, versión, turno y reglas
+    game->>db: guardar si la versión es la siguiente
+    game-->>client: estado nuevo o error
+    Note over client: el rival y los espectadores<br/>lo reciben en su siguiente consulta
+```
+
+## Arquitectura hexagonal de los servicios
+
+El ejemplo es `game-service`; los otros dos siguen el mismo esquema. Las flechas indican quién conoce a quién: todas llegan al núcleo y ninguna sale de él.
+
+```mermaid
+flowchart LR
+    subgraph adaptersIn["infrastructure.adapters.in"]
+        endpoint["OperationEndPoint<br/>JavalinContextInput<br/>FailureEndPoint"]
+    end
+    subgraph core["architecture"]
+        portIn(["ports.in<br/>Operation"])
+        operations["operations<br/>CreateGameOperation<br/>AddMoveOperation<br/>FindLegalMovesOperation<br/>RetrieveGameOperation"]
+        domain["domain<br/>MoveValidator, Rule<br/>LegalMoves, StatusCalculator"]
+        model["model<br/>Game, Position, Board, Move"]
+        portOut(["ports.out<br/>GameStore, GameSerializer<br/>PlayersService, MatchesService"])
+    end
+    subgraph adaptersOut["infrastructure.adapters.out"]
+        store["SqliteGameStore"]
+        json["JsonGameSerializer<br/>FenSerializer"]
+        http["HttpPlayersService<br/>HttpMatchesService"]
+    end
+    endpoint -->|usa| portIn
+    operations -.->|implementa| portIn
+    operations --> domain
+    operations --> model
+    domain --> model
+    operations -->|usa| portOut
+    store -.->|implementa| portOut
+    json -.->|implementa| portOut
+    http -.->|implementa| portOut
+```
+
+`Main` elige los adaptadores y `GameService` los conecta por constructor. Cambiar SQLite por otra base de datos sólo exige otra implementación de `GameStore`: las pruebas usan `InMemoryGameStore` sin tocar el núcleo. `ArchitectureTest` falla si `architecture` importa una librería externa o si un lado de adaptadores importa el otro.
+
+## Arquitectura hexagonal del cliente
+
+La interfaz es un adaptador de entrada y el servidor queda detrás de un puerto de salida.
+
+```mermaid
+flowchart LR
+    subgraph clientIn["infrastructure.adapters.in"]
+        swing["ChessView<br/>AccessPanel, LobbyPanel<br/>MatchPanel, BoardPanel"]
+    end
+    subgraph clientCore["architecture"]
+        clientPortIn(["ports.in<br/>AccessInteraction<br/>RoomInteraction<br/>GameInteraction"])
+        clientOperations["operations<br/>AccessOperation<br/>RoomOperation<br/>GameOperation"]
+        clientModel["model<br/>Session, Room, Match<br/>GameState, Board"]
+        clientPortOut(["ports.out<br/>ChessService"])
+    end
+    subgraph clientOut["infrastructure.adapters.out"]
+        clientHttp["HttpChessService<br/>JsonHttpClient<br/>FenBoardReader"]
+    end
+    subgraph clientTest["Sólo en pruebas"]
+        fake["FakeChessService"]
+    end
+    swing -->|usa| clientPortIn
+    clientOperations -.->|implementa| clientPortIn
+    clientOperations --> clientModel
+    clientOperations -->|usa| clientPortOut
+    clientHttp -.->|implementa| clientPortOut
+    fake -.->|implementa| clientPortOut
+```
+
+Las peticiones son asíncronas y no bloquean la ventana. Cada segundo se pide el estado de la partida, y la siguiente consulta se programa sólo cuando termina la anterior. Las respuestas con una versión más antigua se descartan.
+
+## Dominio de ajedrez
+
+```mermaid
+classDiagram
+    class Game {
+        +add(Move) Game
+        +add(Observer) Game
+        +position() Position
+        +iterator() Iterator~Position~
+        +version() int
+    }
+    class Position {
+        <<record>>
+        +next(Move) Position
+        +requiresPromotion(Move) boolean
+    }
+    class Board {
+        <<record>>
+        +pieceAt(Square) Optional~Piece~
+        +isPathClear(Square, Square) boolean
+        +next(Square, Square) Board
+    }
+    class State {
+        <<record>>
+        side
+        castlingRights
+        enPassantTarget
+        halfmoveClock
+        fullmoveNumber
+    }
+    class Move {
+        <<record>>
+        from
+        to
+        promotion
+    }
+    class Observer {
+        <<interface>>
+        +check(Position, Move)
+    }
+    class Rule {
+        <<interface>>
+        +isLegal(Move) boolean
+    }
+    class LegalMoveObserver
+    class MoveValidator
+    class PieceMovementRule
+    class KingSafetyRule
+    class ThreatDetector
+    class LegalMoves
+    class StatusCalculator
+    class GameFactory
+
+    Game o-- "0..*" Move
+    Game o-- "1..*" Position
+    Game o-- "1..*" Observer
+    Position *-- Board
+    Position *-- State
+    Observer <|.. LegalMoveObserver
+    LegalMoveObserver ..> MoveValidator
+    MoveValidator o-- "1..*" Rule
+    Rule <|.. PieceMovementRule
+    Rule <|.. KingSafetyRule
+    PieceMovementRule o-- "8" Rule : peón, caballo, alfil...
+    KingSafetyRule ..> ThreatDetector
+    LegalMoves ..> MoveValidator
+    StatusCalculator ..> LegalMoves
+    StatusCalculator ..> ThreatDetector
+    GameFactory ..> Game : crea
+```
+
+- `Board` y `Position` son inmutables: cada movimiento produce una posición nueva y no altera las anteriores.
+- `Game` guarda los movimientos y se puede recorrer posición a posición. Antes de aceptar una jugada avisa a sus `Observer`; `LegalMoveObserver` la valida con la posición de ese momento y, si la rechaza, la partida no cambia.
+- `MoveValidator` exige que se cumplan todas las reglas; `PieceMovementRule`, que se cumpla la de alguna pieza. Añadir una regla es añadir una clase `Rule`.
+- `LegalMoves` obtiene los movimientos válidos, `ThreatDetector` detecta casillas atacadas y jaques, y `StatusCalculator` indica si hay jaque, mate o ahogado.
+
+### Reglas implementadas
+
+- Movimiento y captura de todas las piezas, y turno alterno.
+- Enroque corto y largo, captura al paso y promoción a dama, torre, alfil o caballo.
+- Jaque, prohibición de dejar al propio rey en jaque, jaque mate y ahogado.
+
+## Modelo de datos
+
+Cada servicio crea su propia base de datos SQLite. Las líneas discontinuas unen datos de servicios distintos: son identificadores, no claves ajenas.
+
+```mermaid
+erDiagram
+    players ||--|| users : "identidad de"
+    users ||--o{ sessions : abre
+    players ||..o{ rooms : "blancas o negras"
+    rooms ||..o| games : "mismo id"
+    players {
+        text id PK
+        text alias UK
+    }
+    users {
+        text id PK
+        text player_id FK
+        text password_hash
+        integer active
+    }
+    sessions {
+        text token PK
+        text user_id FK
+        text created_at
+    }
+    rooms {
+        text id PK
+        text white
+        text black
+        text created_at
+    }
+    games {
+        text id PK
+        integer version
+        text game
+        text updated_at
+    }
+```
+
+La columna `game` contiene la partida en JSON: jugadores, fecha de creación, posición inicial en FEN y movimientos en orden.
+
+```json
+{
+  "id": "K7M2QX4B",
+  "white": "player-1",
+  "black": "player-2",
+  "createdAt": "2026-12-25T10:00:00Z",
+  "initialPosition": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+  "moves": ["e2e4", "e7e5"]
+}
+```
+
+Al recuperarla se repiten los movimientos y se validan de nuevo. No se guarda el turno ni el resultado porque se obtienen de los movimientos. La versión es el número de movimientos: uno nuevo sólo se guarda si la versión almacenada es la inmediatamente anterior, así que de dos jugadas simultáneas se acepta una.
 
 ## players-service
 
@@ -123,10 +452,6 @@ El alias tiene entre 3 y 20 letras sin tilde, números, guiones o guiones bajos,
 `User` es la cuenta con la que se entra; `Player` es la identidad que aparece en las partidas. Al dar de baja un usuario se invalidan sus sesiones y ya no puede entrar, pero su jugador se conserva para el histórico y su alias no se puede reutilizar.
 
 De la contraseña sólo se guarda un resumen PBKDF2 con una sal distinta para cada usuario.
-
-### Límites
-
-Las sesiones no caducan: duran hasta cerrarlas o dar de baja al usuario. No hay recuperación de contraseña ni límite de intentos, y la comunicación local es HTTP sin cifrar. No se deben usar contraseñas reales.
 
 ## matches-service
 
@@ -213,10 +538,6 @@ Los errores tienen la forma `{"error": "ILLEGAL_MOVE"}` y nunca modifican la par
 
 Cualquier usuario con sesión que conozca el código puede consultar la partida, pero sólo sus dos participantes pueden iniciarla o mover.
 
-### Persistencia
-
-La tabla `games` guarda el identificador, la versión, la fecha de actualización y la partida en JSON: jugadores, fecha de creación, posición inicial y movimientos. Al recuperarla se repiten los movimientos y se validan de nuevo. Un movimiento sólo se guarda si la versión almacenada es la inmediatamente anterior, así que de dos jugadas simultáneas se acepta una.
-
 ## chess-client
 
 El único argumento es la dirección de entrada a los servicios. El cliente sólo usa las rutas públicas `/api/players/...`, `/api/matches/...` y `/api/games/...`.
@@ -228,37 +549,87 @@ El único argumento es la dirección de entrada a los servicios. El cliente sól
 - **Versión:** cada jugada se envía con la versión de la posición que se ve en pantalla. Si la partida ha cambiado, el servicio la rechaza y hay que volver a mover.
 - **Errores:** si se pierde la conexión, la partida sigue visible con un aviso y el cliente vuelve a intentarlo.
 
-### Arquitectura del cliente
+## Verificación
 
-La interfaz Swing es un adaptador de entrada que sólo conoce `AccessInteraction`, `RoomInteraction` y `GameInteraction`. Las operaciones usan el puerto de salida `ChessService`, que implementa `HttpChessService`. En las pruebas lo sustituye un doble en memoria.
+### Pruebas automáticas
 
-Las peticiones son asíncronas y no bloquean la ventana. Cada segundo se pide el estado de la partida, y la siguiente consulta se programa sólo cuando termina la anterior. Las respuestas con una versión más antigua se descartan.
+```shell
+mvn test
+```
 
-### Límites del cliente
+Son 258 y no necesitan Docker ni otros servicios. GitHub Actions las repite en cada publicación.
+
+| Módulo | Pruebas | Qué comprueban |
+|---|---|---|
+| `game-service` | 147 | Reglas, conteo de jugadas legales frente a valores conocidos, FEN, casos de uso, API, persistencia y reinicio |
+| `players-service` | 46 | Registro, sesiones, baja, contraseñas y API |
+| `matches-service` | 26 | Salas, uniones simultáneas y API |
+| `chess-client` | 39 | Interacciones e interfaz con un doble del servidor, y adaptador HTTP |
+
+Los dobles de prueba sustituyen puertos sin cambiar el núcleo: `InMemoryGameStore` por SQLite y `FakeChessService` por los servicios web.
+
+### Prueba completa
+
+Se ha ejecutado desde un clon limpio, con los comandos de este documento y tres ventanas:
+
+1. Tres usuarios se registran. El primero crea una sala, el segundo se une con el código y el tercero observa.
+2. Se juegan movimientos y las tres ventanas muestran la misma posición. Los clics del espectador no tienen efecto.
+3. A mitad de partida se matan los cuatro procesos Java. Las ventanas avisan y siguen mostrando el tablero.
+4. Se arrancan de nuevo con los mismos archivos. Las tres ventanas continúan con todos los movimientos y la sesión abierta.
+5. La partida termina en jaque mate. Un jugador cierra su ventana, vuelve a entrar con el código y la recupera con su color.
+6. El histórico devuelve los trece movimientos y la posición tras cada uno.
+
+### Peticiones rechazadas
+
+Respuestas obtenidas en esa misma ejecución. Tras las cinco primeras, la partida seguía en la versión 0 y en la posición inicial:
+
+| Petición | Respuesta |
+|---|---|
+| Mover el peón de e2 a e5 | 409 `ILLEGAL_MOVE` |
+| Mover con negras en el turno de blancas | 409 `NOT_YOUR_TURN` |
+| Mover como espectador | 403 `NOT_A_PARTICIPANT` |
+| Mover sin indicar el destino | 400 `INVALID_REQUEST` |
+| Enviar un JSON incompleto | 400 `INVALID_REQUEST` |
+| Mover con una versión antigua | 409 `VERSION_CONFLICT` |
+| Mover en una partida terminada | 409 `GAME_FINISHED` |
+| Iniciar la partida sin segundo jugador | 409 `ROOM_NOT_READY` |
+| Unirse a una sala completa | 409 `ROOM_FULL` |
+| Consultar una sala o una partida que no existe | 404 `ROOM_NOT_FOUND`, `GAME_NOT_FOUND` |
+| Consultar una partida sin sesión | 401 `INVALID_SESSION` |
+
+## Límites conocidos
+
+**Reglas**
+
+- No se adjudican tablas por repetición, por la regla de los 50 movimientos ni por material insuficiente, aunque se conservan los contadores de FEN.
+- No hay reloj, abandono, oferta de tablas ni inteligencia artificial.
+
+**Usuarios y seguridad**
+
+- Las sesiones no caducan: duran hasta cerrarlas o dar de baja al usuario.
+- No hay recuperación de contraseña ni límite de intentos.
+- La comunicación local es HTTP sin cifrar. No se deben usar contraseñas reales.
+
+**Persistencia y concurrencia**
+
+- Cada base de datos es un archivo SQLite del equipo. Admite varias instancias en la misma máquina, no en máquinas distintas.
+- Las salas y las partidas no se borran.
+- Si dos jugadas llegan a la vez, una se guarda y la otra recibe `VERSION_CONFLICT`.
+
+**Comunicación**
+
+- El cliente pregunta por cambios cada segundo, así que una jugada puede tardar ese tiempo en verse.
+- Si un servicio no responde, los que dependen de él contestan 503 hasta que vuelve.
+
+**Cliente**
 
 - La sesión no se guarda en el equipo: al cerrar la ventana hay que volver a entrar.
 - Hay que conservar el código, porque no existe una lista de partidas.
 
-## Dominio de ajedrez
+**Infraestructura**
 
-El núcleo de `game-service` está en `architecture` y sólo usa el JDK.
-
-- `model`: `Board` y `Position` son inmutables; cada movimiento produce una posición nueva. `Game` guarda los movimientos y permite recorrer sus posiciones en orden.
-- `domain`: `MoveValidator` combina una lista de reglas `Rule`. `LegalMoves` obtiene los movimientos válidos, `ThreatDetector` detecta casillas atacadas y jaques, y `StatusCalculator` indica si hay jaque, mate o ahogado.
-- `ports.in`: contrato `Operation`, por el que se invocan los casos de uso.
-- `ports.out`: lo que el núcleo necesita del exterior, como guardar partidas, consultar otros servicios o convertir datos a texto.
-- `operations`: casos de uso que implementan `Operation`.
-
-Los adaptadores siguen la misma división: `adapters.in` recibe las peticiones HTTP y `adapters.out` implementa los puertos de salida con SQLite, JSON, FEN y HTTP.
-
-`Game` avisa a sus `Observer` antes de aceptar cada movimiento. `LegalMoveObserver` valida la jugada con la posición de ese momento; si la rechaza, la partida no cambia.
-
-### Reglas implementadas
-
-- Movimiento y captura de todas las piezas, y turno alterno.
-- Enroque corto y largo, captura al paso y promoción a dama, torre, alfil o caballo.
-- Jaque, prohibición de dejar al propio rey en jaque, jaque mate y ahogado.
-
-### Límites
-
-No se adjudican tablas por repetición, por la regla de los 50 movimientos ni por material insuficiente, aunque se conservan los contadores de FEN. No hay reloj ni inteligencia artificial.
+- Consul funciona en modo de desarrollo y no guarda los registros. Si se reinicia, hay que arrancar de nuevo los servicios.
+- Sólo `players-service` tiene réplica, y ambas instancias comparten un archivo del mismo equipo. Protege de la caída de un proceso, no de la del equipo.
+- Un servicio que se recupera tarda unos 10 segundos en volver a recibir peticiones.
+- `host.docker.internal` requiere Docker Desktop.
+- En Windows se han observado bloqueos ocasionales de las conexiones locales, de 10 a 45 segundos, sobre todo justo después de arrancar. Afectan a cualquier programa del equipo y se recuperan solos; conviene arrancar los servicios con antelación y comprobar que responden.
