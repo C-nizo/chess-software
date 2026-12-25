@@ -8,6 +8,7 @@
     <packaging>pom</packaging>
 
     <modules>
+        <module>applications/players-service</module>
         <module>applications/game-service</module>
     </modules>
 
