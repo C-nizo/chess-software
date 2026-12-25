@@ -14,11 +14,11 @@ import software.ulpgc.chess.architecture.Failure;
 import software.ulpgc.chess.architecture.OperationException;
 import software.ulpgc.chess.architecture.model.PlayerId;
 import software.ulpgc.chess.architecture.model.Room;
-import software.ulpgc.chess.architecture.ports.GameStore;
-import software.ulpgc.chess.architecture.ports.MatchesService;
-import software.ulpgc.chess.architecture.ports.PlayersService;
-import software.ulpgc.chess.infrastructure.adapters.InMemoryGameStore;
-import software.ulpgc.chess.infrastructure.adapters.SqliteGameStore;
+import software.ulpgc.chess.architecture.ports.out.GameStore;
+import software.ulpgc.chess.architecture.ports.out.MatchesService;
+import software.ulpgc.chess.architecture.ports.out.PlayersService;
+import software.ulpgc.chess.infrastructure.adapters.out.InMemoryGameStore;
+import software.ulpgc.chess.infrastructure.adapters.out.SqliteGameStore;
 
 import java.io.IOException;
 import java.net.URI;

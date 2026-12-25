@@ -1,8 +1,8 @@
 package software.ulpgc.chess.architecture.operations;
 
-import software.ulpgc.chess.architecture.Operation;
+import software.ulpgc.chess.architecture.ports.in.Operation;
 import software.ulpgc.chess.architecture.model.GameId;
-import software.ulpgc.chess.architecture.ports.GameSerializer;
+import software.ulpgc.chess.architecture.ports.out.GameSerializer;
 
 public class RetrieveGameOperation implements Operation {
     private final Authentication authentication;

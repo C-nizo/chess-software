@@ -1,7 +1,7 @@
 package software.ulpgc.chess.architecture.operations;
 
 import software.ulpgc.chess.architecture.Failure;
-import software.ulpgc.chess.architecture.Operation;
+import software.ulpgc.chess.architecture.ports.in.Operation;
 import software.ulpgc.chess.architecture.OperationException;
 import software.ulpgc.chess.architecture.domain.GameFactory;
 import software.ulpgc.chess.architecture.model.Game;
@@ -9,8 +9,8 @@ import software.ulpgc.chess.architecture.model.GameId;
 import software.ulpgc.chess.architecture.model.Participants;
 import software.ulpgc.chess.architecture.model.PlayerId;
 import software.ulpgc.chess.architecture.model.Room;
-import software.ulpgc.chess.architecture.ports.GameSerializer;
-import software.ulpgc.chess.architecture.ports.MatchesService;
+import software.ulpgc.chess.architecture.ports.out.GameSerializer;
+import software.ulpgc.chess.architecture.ports.out.MatchesService;
 
 import java.time.Clock;
 import java.util.Optional;

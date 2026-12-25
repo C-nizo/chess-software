@@ -1,7 +1,7 @@
 package software.ulpgc.chess.architecture.operations;
 
 import software.ulpgc.chess.architecture.Failure;
-import software.ulpgc.chess.architecture.Operation.Input;
+import software.ulpgc.chess.architecture.ports.in.Operation.Input;
 import software.ulpgc.chess.architecture.OperationException;
 import software.ulpgc.chess.architecture.model.Move;
 import software.ulpgc.chess.architecture.model.Promotion;

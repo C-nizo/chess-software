@@ -32,6 +32,13 @@ class ArchitectureTest {
     }
 
     @Test
+    void inputAndOutputAdaptersAreIndependent() throws IOException {
+        Path adapters = Path.of("src/main/java/software/ulpgc/chess/infrastructure/adapters");
+        assertEquals(List.of(), importsIn(adapters.resolve("in")).stream().filter(line -> line.contains(".out.")).toList());
+        assertEquals(List.of(), importsIn(adapters.resolve("out")).stream().filter(line -> line.contains(".in.")).toList());
+    }
+
+    @Test
     void gamesAreOnlyBuiltByTheFactoryThatValidatesThem() throws IOException {
         try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
             List<String> builders = files.filter(Files::isRegularFile)

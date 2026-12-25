@@ -5,10 +5,12 @@ import io.javalin.config.RoutesConfig;
 import software.ulpgc.chess.architecture.OperationException;
 import software.ulpgc.chess.architecture.domain.GameFactory;
 import software.ulpgc.chess.architecture.operations.*;
-import software.ulpgc.chess.architecture.ports.GameStore;
-import software.ulpgc.chess.architecture.ports.MatchesService;
-import software.ulpgc.chess.architecture.ports.PlayersService;
-import software.ulpgc.chess.infrastructure.adapters.*;
+import software.ulpgc.chess.architecture.ports.out.GameStore;
+import software.ulpgc.chess.architecture.ports.out.MatchesService;
+import software.ulpgc.chess.architecture.ports.out.PlayersService;
+import software.ulpgc.chess.infrastructure.adapters.in.FailureEndPoint;
+import software.ulpgc.chess.infrastructure.adapters.in.OperationEndPoint;
+import software.ulpgc.chess.infrastructure.adapters.out.*;
 
 import java.time.Clock;
 

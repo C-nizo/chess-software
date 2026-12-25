@@ -1,9 +1,9 @@
 package software.ulpgc.chess.infrastructure;
 
-import software.ulpgc.chess.infrastructure.adapters.HttpMatchesService;
-import software.ulpgc.chess.infrastructure.adapters.HttpPlayersService;
-import software.ulpgc.chess.infrastructure.adapters.JsonServiceClient;
-import software.ulpgc.chess.infrastructure.adapters.SqliteGameStore;
+import software.ulpgc.chess.infrastructure.adapters.out.HttpMatchesService;
+import software.ulpgc.chess.infrastructure.adapters.out.HttpPlayersService;
+import software.ulpgc.chess.infrastructure.adapters.out.JsonServiceClient;
+import software.ulpgc.chess.infrastructure.adapters.out.SqliteGameStore;
 
 import java.net.http.HttpClient;
 import java.nio.file.Path;

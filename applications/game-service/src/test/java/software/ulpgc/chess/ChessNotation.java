@@ -4,8 +4,8 @@ import software.ulpgc.chess.architecture.model.Move;
 import software.ulpgc.chess.architecture.model.Position;
 import software.ulpgc.chess.architecture.model.Promotion;
 import software.ulpgc.chess.architecture.model.board.Square;
-import software.ulpgc.chess.infrastructure.adapters.FenDeserializer;
-import software.ulpgc.chess.infrastructure.adapters.FenSerializer;
+import software.ulpgc.chess.infrastructure.adapters.out.FenDeserializer;
+import software.ulpgc.chess.infrastructure.adapters.out.FenSerializer;
 
 public class ChessNotation {
     public static final String STARTING = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";

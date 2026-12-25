@@ -4,9 +4,9 @@ import software.ulpgc.chess.architecture.Failure;
 import software.ulpgc.chess.architecture.OperationException;
 import software.ulpgc.chess.architecture.model.Game;
 import software.ulpgc.chess.architecture.model.GameId;
-import software.ulpgc.chess.architecture.ports.GameDeserializer;
-import software.ulpgc.chess.architecture.ports.GameSerializer;
-import software.ulpgc.chess.architecture.ports.GameStore;
+import software.ulpgc.chess.architecture.ports.out.GameDeserializer;
+import software.ulpgc.chess.architecture.ports.out.GameSerializer;
+import software.ulpgc.chess.architecture.ports.out.GameStore;
 
 import java.util.Optional;
 

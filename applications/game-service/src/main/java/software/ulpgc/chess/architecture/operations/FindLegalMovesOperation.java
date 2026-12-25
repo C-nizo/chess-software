@@ -1,13 +1,13 @@
 package software.ulpgc.chess.architecture.operations;
 
 import software.ulpgc.chess.architecture.Failure;
-import software.ulpgc.chess.architecture.Operation;
+import software.ulpgc.chess.architecture.ports.in.Operation;
 import software.ulpgc.chess.architecture.OperationException;
 import software.ulpgc.chess.architecture.domain.LegalMoves;
 import software.ulpgc.chess.architecture.model.Game;
 import software.ulpgc.chess.architecture.model.GameId;
 import software.ulpgc.chess.architecture.model.board.Square;
-import software.ulpgc.chess.architecture.ports.LegalMovesSerializer;
+import software.ulpgc.chess.architecture.ports.out.LegalMovesSerializer;
 
 public class FindLegalMovesOperation implements Operation {
     private final Authentication authentication;

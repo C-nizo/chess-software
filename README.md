@@ -88,7 +88,11 @@ El núcleo de `game-service` está en `architecture` y sólo usa el JDK.
 
 - `model`: `Board` y `Position` son inmutables; cada movimiento produce una posición nueva. `Game` guarda los movimientos y permite recorrer sus posiciones en orden.
 - `domain`: `MoveValidator` combina una lista de reglas `Rule`. `LegalMoves` obtiene los movimientos válidos, `ThreatDetector` detecta casillas atacadas y jaques, y `StatusCalculator` indica si hay jaque, mate o ahogado.
-- `ports`: contratos para convertir una posición a texto. `FenSerializer` y `FenDeserializer` los implementan en `infrastructure/adapters` con los seis campos de FEN.
+- `ports.in`: contrato `Operation`, por el que se invocan los casos de uso.
+- `ports.out`: lo que el núcleo necesita del exterior, como guardar partidas, consultar otros servicios o convertir datos a texto.
+- `operations`: casos de uso que implementan `Operation`.
+
+Los adaptadores siguen la misma división: `adapters.in` recibe las peticiones HTTP y `adapters.out` implementa los puertos de salida con SQLite, JSON, FEN y HTTP.
 
 `Game` avisa a sus `Observer` antes de aceptar cada movimiento. `LegalMoveObserver` valida la jugada con la posición de ese momento; si la rechaza, la partida no cambia.
 

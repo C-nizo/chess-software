@@ -1,7 +1,7 @@
 package software.ulpgc.chess.architecture.operations;
 
 import software.ulpgc.chess.architecture.Failure;
-import software.ulpgc.chess.architecture.Operation;
+import software.ulpgc.chess.architecture.ports.in.Operation;
 import software.ulpgc.chess.architecture.OperationException;
 import software.ulpgc.chess.architecture.domain.StatusCalculator;
 import software.ulpgc.chess.architecture.model.Game;
@@ -10,7 +10,7 @@ import software.ulpgc.chess.architecture.model.Move;
 import software.ulpgc.chess.architecture.model.MoveException;
 import software.ulpgc.chess.architecture.model.PlayerId;
 import software.ulpgc.chess.architecture.model.board.Color;
-import software.ulpgc.chess.architecture.ports.GameSerializer;
+import software.ulpgc.chess.architecture.ports.out.GameSerializer;
 
 public class AddMoveOperation implements Operation {
     private final Authentication authentication;
