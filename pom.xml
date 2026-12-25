@@ -11,6 +11,7 @@
         <module>applications/players-service</module>
         <module>applications/matches-service</module>
         <module>applications/game-service</module>
+        <module>applications/chess-client</module>
     </modules>
 
     <properties>
