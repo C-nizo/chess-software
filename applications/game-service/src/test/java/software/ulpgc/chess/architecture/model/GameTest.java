@@ -42,6 +42,15 @@ class GameTest {
     }
 
     @Test
+    void failureWhileCalculatingTheNextPositionLeavesTheGameUnchanged() {
+        Game game = Game.builder(id, participants, createdAt).build();
+        assertThrows(RuntimeException.class, () -> game.add(move("e4e5")));
+        assertEquals(List.of(), game.moves());
+        assertEquals(Position.starting(), game.position());
+        assertEquals(0, game.version());
+    }
+
+    @Test
     void observersReceiveThePositionBeforeEachMove() {
         List<Position> observed = new ArrayList<>();
         Game game = Game.builder(id, participants, createdAt)

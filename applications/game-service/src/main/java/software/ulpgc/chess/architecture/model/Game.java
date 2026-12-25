@@ -27,8 +27,9 @@ public class Game implements Iterable<Position> {
     public Game add(Move move) throws MoveException {
         Position current = position();
         observers.forEach(observer -> observer.check(current, move));
+        Position next = current.next(move);
         moves.add(move);
-        positions.add(current.next(move));
+        positions.add(next);
         return this;
     }
 
