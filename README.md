@@ -39,6 +39,10 @@ Pertenecen a una misma partida jugada con tres ventanas y usuarios ficticios.
 
 ![Jaque mate y lista de movimientos](docs/images/partida-terminada.png)
 
+**Reproducción de la partida terminada**
+
+![Posición tras el movimiento 9 de 13](docs/images/reproduccion.png)
+
 ## Requisitos y dependencias
 
 - JDK 27
@@ -93,6 +97,7 @@ infrastructure/
 | `RegisterUserOperation`, `OpenSessionOperation` | Registrar usuarios e iniciar sesión |
 | `ConsulServiceRegistrar` | Registrar cada instancia al arrancar |
 | `RoomOperation`, `GameOperation` | Interacciones del cliente: entrar, observar y mover |
+| `GameHistory`, `Replay` | Histórico recibido y posición que se está reproduciendo |
 | `MatchPanel`, `BoardPanel` | Pantalla de partida y tablero |
 
 ## Ejecutar el sistema completo
@@ -122,8 +127,8 @@ El último comando abre un cliente; se repite para cada usuario. Las dos instanc
 ### Descubrimiento y balanceo
 
 1. Al arrancar, cada instancia se registra en Consul con su identificador, dirección, puerto y comprobación de salud. Si el registro falla, la instancia se detiene.
-2. Consul consulta `/health` cada 5 segundos y retira de su DNS las instancias que no responden.
-3. NGINX pregunta a ese DNS qué instancias están sanas y reparte las peticiones entre ellas, sin reiniciarse ni cambiar su configuración.
+2. Consul consulta `/health` cada 5 segundos y retira de su DNS las instancias que fallan varias comprobaciones seguidas. Un fallo aislado no basta, para que un bloqueo breve de la red no deje el servicio sin instancias.
+3. NGINX pregunta a ese DNS qué instancias están sanas y reparte las peticiones entre ellas, sin reiniciarse ni cambiar su configuración. Si una instancia acaba de caer y aún no se ha retirado, NGINX prueba con la otra. Usa sólo direcciones IPv4 porque la red de los contenedores no tiene salida IPv6.
 
 | Ruta pública | Servicio | Ruta interna |
 |---|---|---|
@@ -256,12 +261,12 @@ La interfaz es un adaptador de entrada y el servidor queda detrás de un puerto 
 ```mermaid
 flowchart LR
     subgraph clientIn["infrastructure.adapters.in"]
-        swing["ChessView<br/>AccessPanel, LobbyPanel<br/>MatchPanel, BoardPanel"]
+        swing["ChessView<br/>AccessPanel, LobbyPanel<br/>MatchPanel, BoardPanel<br/>ReplayControls"]
     end
     subgraph clientCore["architecture"]
         clientPortIn(["ports.in<br/>AccessInteraction<br/>RoomInteraction<br/>GameInteraction"])
         clientOperations["operations<br/>AccessOperation<br/>RoomOperation<br/>GameOperation"]
-        clientModel["model<br/>Session, Room, Match<br/>GameState, Board"]
+        clientModel["model<br/>Session, Room, Match<br/>GameState, Board<br/>GameHistory, Replay"]
         clientPortOut(["ports.out<br/>ChessService"])
     end
     subgraph clientOut["infrastructure.adapters.out"]
@@ -277,6 +282,8 @@ flowchart LR
     clientHttp -.->|implementa| clientPortOut
     fake -.->|implementa| clientPortOut
 ```
+
+`Replay` es inmutable: avanzar o retroceder devuelve otro `Replay` con otra posición. Las posiciones FEN llegan en una sola respuesta del histórico, así que recorrer la partida no hace más peticiones ni repite reglas de ajedrez en el cliente.
 
 Las peticiones son asíncronas y no bloquean la ventana. Cada segundo se pide el estado de la partida, y la siguiente consulta se programa sólo cuando termina la anterior. Las respuestas con una versión más antigua se descartan.
 
@@ -546,6 +553,7 @@ El único argumento es la dirección de entrada a los servicios. El cliente sól
 - **Mover:** al pulsar una pieza se marcan sus destinos válidos, que calcula `game-service`. Al coronar se elige la pieza.
 - **Recuperar una partida:** el jugador inicia sesión y vuelve a escribir el código. El cliente consulta primero la sala y, si ya tiene plaza, continúa con su color sin volver a unirse.
 - **Observar:** cualquier otro usuario con el código sigue la partida en directo. No puede mover en la interfaz y `game-service` también lo rechaza.
+- **Reproducir:** al terminar la partida aparecen botones para ir al inicio, al movimiento anterior, al siguiente y al final. También sirven las teclas Inicio, izquierda, derecha y Fin. Pueden usarlo los jugadores y los espectadores, y vuelve a estar disponible al entrar otra vez con el código.
 - **Versión:** cada jugada se envía con la versión de la posición que se ve en pantalla. Si la partida ha cambiado, el servicio la rechaza y hay que volver a mover.
 - **Errores:** si se pierde la conexión, la partida sigue visible con un aviso y el cliente vuelve a intentarlo.
 
@@ -557,14 +565,14 @@ El único argumento es la dirección de entrada a los servicios. El cliente sól
 mvn test
 ```
 
-Son 258 y no necesitan Docker ni otros servicios. GitHub Actions las repite en cada publicación.
+Son 263 y no necesitan Docker ni otros servicios. GitHub Actions las repite en cada publicación.
 
 | Módulo | Pruebas | Qué comprueban |
 |---|---|---|
 | `game-service` | 147 | Reglas, conteo de jugadas legales frente a valores conocidos, FEN, casos de uso, API, persistencia y reinicio |
 | `players-service` | 46 | Registro, sesiones, baja, contraseñas y API |
 | `matches-service` | 26 | Salas, uniones simultáneas y API |
-| `chess-client` | 39 | Interacciones e interfaz con un doble del servidor, y adaptador HTTP |
+| `chess-client` | 44 | Interacciones, reproducción e interfaz con un doble del servidor, y adaptador HTTP |
 
 Los dobles de prueba sustituyen puertos sin cambiar el núcleo: `InMemoryGameStore` por SQLite y `FakeChessService` por los servicios web.
 
@@ -578,6 +586,7 @@ Se ha ejecutado desde un clon limpio, con los comandos de este documento y tres 
 4. Se arrancan de nuevo con los mismos archivos. Las tres ventanas continúan con todos los movimientos y la sesión abierta.
 5. La partida termina en jaque mate. Un jugador cierra su ventana, vuelve a entrar con el código y la recupera con su color.
 6. El histórico devuelve los trece movimientos y la posición tras cada uno.
+7. Los tres recorren la partida terminada hacia atrás y hacia delante, cada uno a su ritmo y sin modificarla.
 
 ### Peticiones rechazadas
 
@@ -632,4 +641,4 @@ Respuestas obtenidas en esa misma ejecución. Tras las cinco primeras, la partid
 - Sólo `players-service` tiene réplica, y ambas instancias comparten un archivo del mismo equipo. Protege de la caída de un proceso, no de la del equipo.
 - Un servicio que se recupera tarda unos 10 segundos en volver a recibir peticiones.
 - `host.docker.internal` requiere Docker Desktop.
-- En Windows se han observado bloqueos ocasionales de las conexiones locales, de 10 a 45 segundos, sobre todo justo después de arrancar. Afectan a cualquier programa del equipo y se recuperan solos; conviene arrancar los servicios con antelación y comprobar que responden.
+- En Windows se han observado bloqueos ocasionales de la red local, de unos 10 segundos cada uno y a veces varios seguidos. Mientras duran, el cliente avisa y conserva el tablero; después continúa solo. Conviene arrancar los servicios con antelación y comprobar que responden.
