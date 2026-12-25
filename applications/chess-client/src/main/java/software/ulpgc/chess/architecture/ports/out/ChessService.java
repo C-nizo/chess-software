@@ -17,5 +17,5 @@ public interface ChessService {
     CompletableFuture<GameState> findGame(Session session, RoomCode code);
     CompletableFuture<List<Destination>> findDestinations(Session session, RoomCode code, Square from);
     CompletableFuture<GameState> move(Session session, RoomCode code, Move move, int expectedVersion);
-    CompletableFuture<List<Move>> findMoves(Session session, RoomCode code);
+    CompletableFuture<GameHistory> findHistory(Session session, RoomCode code);
 }

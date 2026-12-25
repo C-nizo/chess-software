@@ -99,7 +99,7 @@ class OperationsTest {
         Match resumed = rooms.enter(bob, CODE.value()).join();
         assertEquals(1, games.refresh(resumed).join().orElseThrow().version());
         assertTrue(resumed.canMoveFrom(seenIn(resumed), Square.at("e7")));
-        assertEquals(List.of(move("e2", "e3")), games.movesOf(resumed).join());
+        assertEquals(List.of(move("e2", "e3")), games.historyOf(resumed).join().moves());
     }
 
     @Test

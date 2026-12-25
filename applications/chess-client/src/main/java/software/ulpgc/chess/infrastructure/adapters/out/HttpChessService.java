@@ -77,9 +77,9 @@ public class HttpChessService implements ChessService {
     }
 
     @Override
-    public CompletableFuture<List<Move>> findMoves(Session session, RoomCode code) {
+    public CompletableFuture<GameHistory> findHistory(Session session, RoomCode code) {
         return client.send("GET", GAMES + code.value() + "/history", session.token(), HistoryResponse.class)
-                .thenApply(HistoryResponse::toMoves);
+                .thenApply(HistoryResponse::toHistory);
     }
 
     private CompletableFuture<Room> room(Session session, String method, String path) {
@@ -133,14 +133,18 @@ public class HttpChessService implements ChessService {
         }
     }
 
-    private record HistoryResponse(List<HistoryEntry> moves) {
-        List<Move> toMoves() {
-            return moves.stream().map(HistoryEntry::toMove).toList();
+    private record HistoryResponse(String initialPosition, List<HistoryEntry> moves) {
+        GameHistory toHistory() {
+            return new GameHistory(new FenBoardReader().read(initialPosition), moves.stream().map(HistoryEntry::toPlayedMove).toList());
         }
     }
 
-    private record HistoryEntry(String move) {
-        Move toMove() {
+    private record HistoryEntry(String move, String position) {
+        PlayedMove toPlayedMove() {
+            return new PlayedMove(toMove(), new FenBoardReader().read(position));
+        }
+
+        private Move toMove() {
             Optional<PieceType> promotion = move.length() == 4 ? Optional.empty() : Optional.of(PieceType.of(move.charAt(4)));
             return new Move(Square.at(move.substring(0, 2)), Square.at(move.substring(2, 4)), promotion);
         }

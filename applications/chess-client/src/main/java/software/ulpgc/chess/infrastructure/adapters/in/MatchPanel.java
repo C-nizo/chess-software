@@ -18,11 +18,13 @@ class MatchPanel extends JPanel {
     private final Runnable onSessionLost;
     private final BoardPanel board;
     private final MatchSidebar sidebar;
+    private final ReplayControls controls = new ReplayControls(this::showReplay);
     private final Timer polling;
     private Optional<GameState> shown = Optional.empty();
     private Optional<Square> selected = Optional.empty();
     private List<Destination> destinations = List.of();
-    private List<Move> moves = List.of();
+    private Optional<GameHistory> history = Optional.empty();
+    private Optional<Replay> replay = Optional.empty();
     private PlayerNames names = new PlayerNames("blancas", "negras");
     private boolean hasNames = false;
     private boolean isOpen = true;
@@ -36,7 +38,7 @@ class MatchPanel extends JPanel {
         this.promotions = promotions;
         this.onSessionLost = onSessionLost;
         this.board = new BoardPanel(BoardView.empty(bottom()), this::squarePressed);
-        this.sidebar = new MatchSidebar(match, onLeave);
+        this.sidebar = new MatchSidebar(match, controls, onLeave);
         this.polling = new Timer(refreshMillis, event -> refresh());
         this.polling.setRepeats(false);
         setLayout(new BorderLayout(20, 0));
@@ -95,7 +97,7 @@ class MatchPanel extends JPanel {
 
     private void loadDetails(GameState state) {
         if (!hasNames) UiTask.run(games.namesIn(state), this::showNames, failure -> {});
-        if (moves.size() < state.version()) UiTask.run(games.movesOf(match), this::showMoves, failure -> {});
+        if (knownMoves() < state.version()) UiTask.run(games.historyOf(match), this::showHistory, failure -> {});
     }
 
     private void display(GameState state) {
@@ -103,6 +105,7 @@ class MatchPanel extends JPanel {
         clearSelection();
         sidebar.showStatus(StatusText.of(match, state, names));
         paintBoard();
+        startReplay();
     }
 
     private void showNames(PlayerNames names) {
@@ -112,11 +115,31 @@ class MatchPanel extends JPanel {
         shown.ifPresent(state -> sidebar.showStatus(StatusText.of(match, state, names)));
     }
 
-    private void showMoves(List<Move> moves) {
-        if (moves.size() < this.moves.size()) return;
-        this.moves = moves;
-        sidebar.showMoves(moves);
+    private void showHistory(GameHistory received) {
+        if (received.size() <= knownMoves()) return;
+        history = Optional.of(received);
+        sidebar.showMoves(received.moves());
         paintBoard();
+        startReplay();
+    }
+
+    private void startReplay() {
+        if (shown.filter(this::isReadyToReplay).isEmpty()) return;
+        history.map(Replay::atTheEndOf).ifPresent(controls::show);
+    }
+
+    private boolean isReadyToReplay(GameState state) {
+        return state.status().isFinished() && knownMoves() == state.version();
+    }
+
+    private void showReplay(Replay replay) {
+        this.replay = Optional.of(replay);
+        sidebar.highlightMove(replay.step());
+        paintBoard();
+    }
+
+    private int knownMoves() {
+        return history.map(GameHistory::size).orElse(0);
     }
 
     private Optional<Destination> destinationAt(Square square) {
@@ -179,11 +202,21 @@ class MatchPanel extends JPanel {
     }
 
     private void paintBoard() {
-        shown.ifPresent(state -> board.show(new BoardView(state.board(), bottom(), selected, destinations, lastMove(state), checkedKing(state))));
+        shown.map(state -> replay.map(step -> replayView(state, step)).orElseGet(() -> liveView(state)))
+                .ifPresent(board::show);
+    }
+
+    private BoardView liveView(GameState state) {
+        return new BoardView(state.board(), bottom(), selected, destinations, lastMove(state), checkedKing(state));
+    }
+
+    private BoardView replayView(GameState state, Replay replay) {
+        Optional<Square> checkedKing = replay.isAtEnd() ? checkedKing(state) : Optional.empty();
+        return new BoardView(replay.board(), bottom(), Optional.empty(), List.of(), replay.lastMove(), checkedKing);
     }
 
     private Optional<Move> lastMove(GameState state) {
-        return moves.size() == state.version() && !moves.isEmpty() ? Optional.of(moves.getLast()) : Optional.empty();
+        return history.filter(known -> known.size() == state.version()).map(Replay::atTheEndOf).flatMap(Replay::lastMove);
     }
 
     private Optional<Square> checkedKing(GameState state) {

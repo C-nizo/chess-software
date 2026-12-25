@@ -136,6 +136,35 @@ class ChessViewTest {
     }
 
     @Test
+    void replaysFinishedGamesWithoutChangingThem() throws Exception {
+        MatchPanel panel = panelFor("alice");
+        playTwoMoves(panel);
+        assertFalse(isVisible(panel, "replay-next"));
+        onScreen(() -> {
+            service.finishWith(GameStatus.Checkmate);
+            return null;
+        });
+        MatchPanel watcher = panelFor("carol");
+        waitUntil(() -> isVisible(watcher, "replay-previous"));
+        assertEquals("Movimiento 2 de 2", textOf(watcher, "replay-progress"));
+        assertFalse(find(watcher, "replay-next").isEnabled());
+        click(watcher, "replay-previous");
+        assertTrue(viewOf(watcher).board().pieceAt(Square.at("e7")).isPresent());
+        assertTrue(viewOf(watcher).isLastMove(Square.at("e3")));
+        press(watcher, "e7");
+        assertTrue(viewOf(watcher).board().pieceAt(Square.at("e7")).isPresent());
+        click(watcher, "replay-first");
+        assertEquals("Posición inicial", textOf(watcher, "replay-progress"));
+        assertEquals(initialState().board(), viewOf(watcher).board());
+        Thread.sleep(5 * REFRESH_MILLIS);
+        assertEquals(initialState().board(), viewOf(watcher).board());
+        click(watcher, "replay-next");
+        click(watcher, "replay-last");
+        assertEquals("Movimiento 2 de 2", textOf(watcher, "replay-progress"));
+        assertEquals(2, onScreen(service::moves).size());
+    }
+
+    @Test
     void recoversFromLostConnections() throws Exception {
         MatchPanel panel = panelFor("alice");
         waitUntil(() -> textOf(panel, "status").equals("Es tu turno."));
@@ -214,6 +243,25 @@ class ChessViewTest {
             panels.add(panel);
             return panel;
         });
+    }
+
+    private void playTwoMoves(MatchPanel white) throws Exception {
+        MatchPanel black = panelFor("bob");
+        waitUntil(() -> textOf(white, "status").equals("Es tu turno."));
+        press(white, "e2");
+        waitUntil(() -> viewOf(white).isDestination(Square.at("e3")));
+        press(white, "e3");
+        waitUntil(() -> textOf(black, "status").equals("Es tu turno."));
+        press(black, "e7");
+        waitUntil(() -> viewOf(black).isDestination(Square.at("e8")));
+        press(black, "e8");
+        waitUntil(() -> textOf(white, "status").equals("Es tu turno.") && movesIn(white) == 1);
+    }
+
+    private boolean isVisible(MatchPanel panel, String name) {
+        Component component = find(panel, name);
+        while (component != panel && component.isVisible()) component = component.getParent();
+        return component == panel;
     }
 
     private void press(MatchPanel panel, String square) throws Exception {

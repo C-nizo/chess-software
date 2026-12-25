@@ -20,6 +20,7 @@ import java.awt.Font;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.util.List;
+import java.util.stream.Stream;
 
 class MatchSidebar extends JPanel {
     private static final int WIDTH = 270;
@@ -30,12 +31,12 @@ class MatchSidebar extends JPanel {
     private final DefaultListModel<String> moves = new DefaultListModel<>();
     private final JList<String> moveList = new JList<>(moves);
 
-    MatchSidebar(Match match, Runnable onLeave) {
+    MatchSidebar(Match match, ReplayControls controls, Runnable onLeave) {
         setLayout(new BorderLayout(0, 16));
         Theme.card(this);
         setPreferredSize(new Dimension(WIDTH + 58, 0));
         add(summary(match), BorderLayout.NORTH);
-        add(history(), BorderLayout.CENTER);
+        add(history(controls), BorderLayout.CENTER);
         FlatButton leave = FlatButton.secondary("Volver al inicio", "back");
         leave.addActionListener(event -> onLeave.run());
         add(leave, BorderLayout.SOUTH);
@@ -63,6 +64,13 @@ class MatchSidebar extends JPanel {
             moves.addElement("%3d.  %-9s %s".formatted(i / 2 + 1, textOf(played.get(i)), reply));
         }
         moveList.ensureIndexIsVisible(moves.size() - 1);
+    }
+
+    void highlightMove(int step) {
+        validate();
+        if (step == 0) moveList.clearSelection();
+        else moveList.setSelectedIndex((step - 1) / 2);
+        moveList.ensureIndexIsVisible(Math.max(0, (step - 1) / 2));
     }
 
     private JPanel summary(Match match) {
@@ -97,16 +105,19 @@ class MatchSidebar extends JPanel {
         return row;
     }
 
-    private JPanel history() {
+    private JPanel history(ReplayControls controls) {
         moveList.setName("moves");
         moveList.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 15));
         moveList.setFocusable(false);
+        Stream.of(moveList.getMouseListeners()).forEach(moveList::removeMouseListener);
+        Stream.of(moveList.getMouseMotionListeners()).forEach(moveList::removeMouseMotionListener);
         moveList.setForeground(Theme.TEXT);
         JScrollPane scroll = new JScrollPane(moveList);
         scroll.setBorder(BorderFactory.createLineBorder(Theme.LINE));
         JPanel panel = Theme.transparent(new JPanel(new BorderLayout(0, 6)));
         panel.add(Theme.label("Movimientos", Font.BOLD, 14, Theme.TEXT), BorderLayout.NORTH);
         panel.add(scroll, BorderLayout.CENTER);
+        panel.add(controls, BorderLayout.SOUTH);
         return panel;
     }
 

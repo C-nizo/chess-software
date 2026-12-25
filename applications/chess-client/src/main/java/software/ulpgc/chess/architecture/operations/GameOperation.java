@@ -33,8 +33,8 @@ public class GameOperation implements GameInteraction {
     }
 
     @Override
-    public CompletableFuture<List<Move>> movesOf(Match match) {
-        return service.findMoves(match.session(), match.code());
+    public CompletableFuture<GameHistory> historyOf(Match match) {
+        return service.findHistory(match.session(), match.code());
     }
 
     @Override

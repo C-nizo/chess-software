@@ -18,7 +18,7 @@ public class FakeChessService implements ChessService {
     private static final Piece BLACK_PAWN = new Piece(Side.Black, PieceType.Pawn);
 
     private final Map<String, String> passwords = new HashMap<>();
-    private final List<Move> moves = new ArrayList<>();
+    private final List<PlayedMove> played = new ArrayList<>();
     private Optional<Room> room = Optional.empty();
     private Optional<GameState> game = Optional.empty();
     private Optional<Failure> failure = Optional.empty();
@@ -50,6 +50,11 @@ public class FakeChessService implements ChessService {
         this.game = Optional.of(game);
     }
 
+    public void finishWith(GameStatus status) {
+        GameState last = game.orElseThrow();
+        setGame(new GameState(last.white(), last.black(), last.version(), last.turn(), status, last.board()));
+    }
+
     public int joins() {
         return joins;
     }
@@ -59,7 +64,7 @@ public class FakeChessService implements ChessService {
     }
 
     public List<Move> moves() {
-        return List.copyOf(moves);
+        return played.stream().map(PlayedMove::move).toList();
     }
 
     @Override
@@ -128,17 +133,17 @@ public class FakeChessService implements ChessService {
     public CompletableFuture<GameState> move(Session session, RoomCode code, Move move, int expectedVersion) {
         GameState current = game.orElseThrow();
         if (current.version() != expectedVersion) return failed(Failure.VERSION_CONFLICT);
-        moves.add(move);
         Map<Square, Piece> pieces = new HashMap<>(current.board().pieces());
         pieces.put(move.to(), pieces.remove(move.from()));
         game = Optional.of(new GameState(current.white(), current.black(), expectedVersion + 1,
                 current.turn().opposite(), GameStatus.Active, new Board(pieces)));
+        played.add(new PlayedMove(move, new Board(pieces)));
         return completed(game.get());
     }
 
     @Override
-    public CompletableFuture<List<Move>> findMoves(Session session, RoomCode code) {
-        return completed(moves());
+    public CompletableFuture<GameHistory> findHistory(Session session, RoomCode code) {
+        return completed(new GameHistory(initialState().board(), played));
     }
 
     private <T> CompletableFuture<T> found(Optional<T> value, Failure absent) {

@@ -125,11 +125,19 @@ class HttpChessServiceTest {
                 new Destination(Square.at("b8"), List.of())
         ), service.findDestinations(session, code, Square.at("a7")).join());
         assertRequest("GET /api/games/K7M2QX4B/legal-moves?from=a7", "");
-        response = "{\"moves\":[{\"move\":\"e2e4\",\"position\":\"\"},{\"move\":\"a7a8q\",\"position\":\"\"}]}";
+        response = """
+                {"initialPosition":"4k3/P7/8/8/8/8/8/4K3 w - - 0 1","moves":[\
+                {"number":1,"move":"a7a8q","position":"Q3k3/8/8/8/8/8/8/4K3 b - - 0 1"},\
+                {"number":2,"move":"e8e7","position":"Q7/4k3/8/8/8/8/8/4K3 w - - 1 2"}]}""";
+        GameHistory history = service.findHistory(session, code).join();
+        assertRequest("GET /api/games/K7M2QX4B/history", "");
         assertEquals(List.of(
-                new Move(Square.at("e2"), Square.at("e4"), Optional.empty()),
-                new Move(Square.at("a7"), Square.at("a8"), Optional.of(PieceType.Queen))
-        ), service.findMoves(session, code).join());
+                new Move(Square.at("a7"), Square.at("a8"), Optional.of(PieceType.Queen)),
+                new Move(Square.at("e8"), Square.at("e7"), Optional.empty())
+        ), history.moves());
+        assertEquals(Optional.of(new Piece(Side.White, PieceType.Pawn)), history.initialBoard().pieceAt(Square.at("a7")));
+        assertEquals(Optional.of(new Piece(Side.White, PieceType.Queen)), history.played().getFirst().board().pieceAt(Square.at("a8")));
+        assertEquals(Optional.of(Square.at("e7")), history.played().getLast().board().kingOf(Side.Black));
     }
 
     @ParameterizedTest
