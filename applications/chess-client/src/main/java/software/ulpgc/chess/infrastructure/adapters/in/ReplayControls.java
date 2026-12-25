@@ -9,6 +9,7 @@ import javax.swing.KeyStroke;
 import java.awt.BorderLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 
@@ -19,7 +20,7 @@ class ReplayControls extends JPanel {
     private final FlatButton previous = button("‹", "replay-previous", "Movimiento anterior", "LEFT", Replay::previous);
     private final FlatButton next = button("›", "replay-next", "Movimiento siguiente", "RIGHT", Replay::next);
     private final FlatButton last = button("»", "replay-last", "Posición final", "END", Replay::last);
-    private Replay replay;
+    private Optional<Replay> replay = Optional.empty();
 
     ReplayControls(Consumer<Replay> onChange) {
         this.onChange = onChange;
@@ -37,7 +38,7 @@ class ReplayControls extends JPanel {
     }
 
     void show(Replay replay) {
-        this.replay = replay;
+        this.replay = Optional.of(replay);
         progress.setText(replay.isAtStart()
                 ? "Posición inicial"
                 : "Movimiento " + replay.step() + " de " + replay.history().size());
@@ -49,11 +50,15 @@ class ReplayControls extends JPanel {
         onChange.accept(replay);
     }
 
+    void jumpTo(int step) {
+        replay.map(current -> current.at(step)).ifPresent(this::show);
+    }
+
     private FlatButton button(String text, String name, String description, String key, UnaryOperator<Replay> step) {
         FlatButton button = FlatButton.secondary(text, name);
         button.setToolTipText(description);
         button.getAccessibleContext().setAccessibleName(description);
-        button.addActionListener(event -> show(step.apply(replay)));
+        button.addActionListener(event -> replay.map(step).ifPresent(this::show));
         registerKeyboardAction(event -> button.doClick(), KeyStroke.getKeyStroke(key), JComponent.WHEN_IN_FOCUSED_WINDOW);
         return button;
     }

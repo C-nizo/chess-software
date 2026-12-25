@@ -11,11 +11,13 @@ import software.ulpgc.chess.architecture.operations.RoomOperation;
 
 import javax.swing.AbstractButton;
 import javax.swing.JLabel;
-import javax.swing.JList;
+import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import javax.swing.text.JTextComponent;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Rectangle;
+import java.awt.event.MouseEvent;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -165,6 +167,52 @@ class ChessViewTest {
     }
 
     @Test
+    void jumpsToTheMovePressedInTheHistory() throws Exception {
+        MatchPanel panel = panelFor("alice");
+        playTwoMoves(panel);
+        pressMove(panel, 0, 1);
+        assertEquals(-1, onScreen(() -> tableIn(panel).getSelectedRow()));
+        onScreen(() -> {
+            service.finishWith(GameStatus.Checkmate);
+            return null;
+        });
+        MatchPanel watcher = panelFor("carol");
+        waitUntil(() -> isVisible(watcher, "replay-previous"));
+        assertSelected(watcher, 0, 2);
+        pressMove(watcher, 0, 1);
+        assertEquals("Movimiento 1 de 2", textOf(watcher, "replay-progress"));
+        assertTrue(viewOf(watcher).isLastMove(Square.at("e3")));
+        assertTrue(viewOf(watcher).board().pieceAt(Square.at("e7")).isPresent());
+        assertSelected(watcher, 0, 1);
+        pressMove(watcher, 0, 2);
+        assertEquals("Movimiento 2 de 2", textOf(watcher, "replay-progress"));
+        assertTrue(viewOf(watcher).isLastMove(Square.at("e8")));
+        assertSelected(watcher, 0, 2);
+        pressMove(watcher, 0, 0);
+        assertSelected(watcher, 0, 2);
+        click(watcher, "replay-previous");
+        assertSelected(watcher, 0, 1);
+        click(watcher, "replay-first");
+        assertEquals(-1, onScreen(() -> tableIn(watcher).getSelectedRow()));
+    }
+
+    @Test
+    void ignoresTheEmptyReplyOfTheLastRow() throws Exception {
+        List<Integer> steps = new ArrayList<>();
+        onScreen(() -> {
+            MoveTable table = new MoveTable(steps::add);
+            table.setSize(270, 200);
+            table.doLayout();
+            Move move = new Move(Square.at("e2"), Square.at("e3"), Optional.empty());
+            table.showMoves(List.of(move, move, move));
+            Stream.of(1, 2).forEach(column -> pressCell(table, 1, column));
+            pressCell(table, 0, 2);
+            return null;
+        });
+        assertEquals(List.of(3, 2), steps);
+    }
+
+    @Test
     void recoversFromLostConnections() throws Exception {
         MatchPanel panel = panelFor("alice");
         waitUntil(() -> textOf(panel, "status").equals("Es tu turno."));
@@ -245,6 +293,30 @@ class ChessViewTest {
         });
     }
 
+    private JTable tableIn(MatchPanel panel) {
+        return (JTable) find(panel, "moves");
+    }
+
+    private void assertSelected(MatchPanel panel, int row, int column) throws Exception {
+        assertEquals(List.of(row, column), onScreen(() -> List.of(tableIn(panel).getSelectedRow(), tableIn(panel).getSelectedColumn())));
+    }
+
+    private void pressMove(MatchPanel panel, int row, int column) throws Exception {
+        onScreen(() -> {
+            JTable table = tableIn(panel);
+            table.setSize(270, 200);
+            table.doLayout();
+            pressCell(table, row, column);
+            return null;
+        });
+    }
+
+    private void pressCell(JTable table, int row, int column) {
+        Rectangle cell = table.getCellRect(row, column, true);
+        table.dispatchEvent(new MouseEvent(table, MouseEvent.MOUSE_PRESSED, 0, 0,
+                (int) cell.getCenterX(), (int) cell.getCenterY(), 1, false, MouseEvent.BUTTON1));
+    }
+
     private void playTwoMoves(MatchPanel white) throws Exception {
         MatchPanel black = panelFor("bob");
         waitUntil(() -> textOf(white, "status").equals("Es tu turno."));
@@ -290,7 +362,7 @@ class ChessViewTest {
     }
 
     private int movesIn(MatchPanel panel) {
-        return ((JList<?>) find(panel, "moves")).getModel().getSize();
+        return tableIn(panel).getRowCount();
     }
 
     private String textOf(Container view, String name) {

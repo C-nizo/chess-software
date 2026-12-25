@@ -43,7 +43,15 @@ class ReplayTest {
     }
 
     @Test
+    void jumpsToAnyStep() {
+        assertEquals(advanced, end.at(1).board());
+        assertEquals(Optional.of(ADVANCE), end.at(1).lastMove());
+        assertEquals(end.first(), end.at(0));
+    }
+
+    @Test
     void rejectsStepsOutsideTheGame() {
+        assertThrows(IllegalArgumentException.class, () -> end.at(3));
         assertThrows(IllegalArgumentException.class, () -> new Replay(end.history(), 3));
         assertThrows(IllegalArgumentException.class, () -> new Replay(end.history(), -1));
     }

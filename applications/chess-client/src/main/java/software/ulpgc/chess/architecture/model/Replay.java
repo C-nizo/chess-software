@@ -27,6 +27,10 @@ public record Replay(GameHistory history, int step) {
         return atTheEndOf(history);
     }
 
+    public Replay at(int step) {
+        return new Replay(history, step);
+    }
+
     public boolean isAtStart() {
         return step == 0;
     }
