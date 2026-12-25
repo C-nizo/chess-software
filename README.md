@@ -14,6 +14,7 @@ El proyecto está en construcción. Este documento crece con cada incremento y s
 - `applications/players-service`: servicio web de usuarios, jugadores y sesiones.
 - `applications/matches-service`: servicio web de salas, donde se encuentran los dos jugadores.
 - `applications/game-service`: servicio web de partidas. Contiene el dominio de ajedrez, guarda las partidas en SQLite y valida cada jugada.
+- `applications/chess-client`: aplicación de escritorio para jugar, recuperar y observar partidas.
 
 ## Pruebas
 
@@ -168,6 +169,32 @@ Cualquier usuario con sesión que conozca el código puede consultar la partida,
 ### Persistencia
 
 La tabla `games` guarda el identificador, la versión, la fecha de actualización y la partida en JSON: jugadores, fecha de creación, posición inicial y movimientos. Al recuperarla se repiten los movimientos y se validan de nuevo. Un movimiento sólo se guarda si la versión almacenada es la inmediatamente anterior, así que de dos jugadas simultáneas se acepta una.
+
+## Ejecutar chess-client
+
+El único argumento es la dirección de entrada a los servicios. El cliente sólo usa las rutas públicas `/api/players/...`, `/api/matches/...` y `/api/games/...`; esa entrada será NGINX, que todavía no está incluido.
+
+```shell
+mvn package
+java -jar applications/chess-client/target/chess-client-1.0-SNAPSHOT.jar http://localhost:8090
+```
+
+- **Jugar:** quien crea la sala comparte el código que aparece en pantalla. El segundo jugador lo escribe y pulsa «Entrar o continuar». La partida empieza sola cuando están los dos.
+- **Mover:** al pulsar una pieza se marcan sus destinos válidos, que calcula `game-service`. Al coronar se elige la pieza.
+- **Recuperar una partida:** el jugador inicia sesión y vuelve a escribir el código. El cliente consulta primero la sala y, si ya tiene plaza, continúa con su color sin volver a unirse.
+- **Observar:** cualquier otro usuario con el código sigue la partida en directo. No puede mover en la interfaz y `game-service` también lo rechaza.
+- **Errores:** si se pierde la conexión, la partida sigue visible con un aviso y el cliente vuelve a intentarlo.
+
+### Arquitectura del cliente
+
+La interfaz Swing es un adaptador de entrada que sólo conoce `AccessInteraction`, `RoomInteraction` y `GameInteraction`. Las operaciones usan el puerto de salida `ChessService`, que implementa `HttpChessService`. En las pruebas lo sustituye un doble en memoria.
+
+Las peticiones son asíncronas y no bloquean la ventana. Cada segundo se pide el estado de la partida, y la siguiente consulta se programa sólo cuando termina la anterior. Las respuestas con una versión más antigua se descartan.
+
+### Límites del cliente
+
+- La sesión no se guarda en el equipo: al cerrar la ventana hay que volver a entrar.
+- Hay que conservar el código, porque no existe una lista de partidas.
 
 ## Dominio de ajedrez
 
