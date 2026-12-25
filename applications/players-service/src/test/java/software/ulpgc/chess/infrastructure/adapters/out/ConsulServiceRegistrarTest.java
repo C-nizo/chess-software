@@ -49,6 +49,7 @@ class ConsulServiceRegistrarTest {
         assertEquals(8081, registration.get("Port").getAsInt());
         assertEquals("http://host.docker.internal:8081/health", check.get("HTTP").getAsString());
         assertEquals("5s", check.get("Interval").getAsString());
+        assertEquals(3, check.get("FailuresBeforeCritical").getAsInt());
     }
 
     @Test

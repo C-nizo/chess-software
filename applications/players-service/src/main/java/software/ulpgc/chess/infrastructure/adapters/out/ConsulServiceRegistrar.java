@@ -13,6 +13,7 @@ import java.util.Map;
 public class ConsulServiceRegistrar {
     private static final String HOST = "host.docker.internal";
     private static final Duration TIMEOUT = Duration.ofSeconds(5);
+    private static final int FAILURES_BEFORE_CRITICAL = 3;
     private final String consulAddress;
 
     public ConsulServiceRegistrar(String consulAddress) {
@@ -44,6 +45,7 @@ public class ConsulServiceRegistrar {
                         "HTTP", "http://" + HOST + ":" + port + "/health",
                         "Interval", "5s",
                         "Timeout", "2s",
+                        "FailuresBeforeCritical", FAILURES_BEFORE_CRITICAL,
                         "DeregisterCriticalServiceAfter", "10m"
                 )
         ));
