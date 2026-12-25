@@ -12,6 +12,7 @@ El proyecto está en construcción. Este documento crece con cada incremento y s
 ## Módulos
 
 - `applications/players-service`: servicio web de usuarios, jugadores y sesiones.
+- `applications/matches-service`: servicio web de salas, donde se encuentran los dos jugadores.
 - `applications/game-service`: servicio web de partidas. Contiene el dominio de ajedrez, guarda las partidas en SQLite y valida cada jugada.
 
 ## Pruebas
@@ -67,6 +68,44 @@ De la contraseña sólo se guarda un resumen PBKDF2 con una sal distinta para ca
 
 Las sesiones no caducan: duran hasta cerrarlas o dar de baja al usuario. No hay recuperación de contraseña ni límite de intentos, y la comunicación local es HTTP sin cifrar. No se deben usar contraseñas reales.
 
+## Ejecutar matches-service
+
+Los argumentos son el puerto, el identificador de la instancia, el archivo de la base de datos y la dirección de entrada a los demás servicios, que se usa para validar la sesión en `players-service`.
+
+```shell
+mvn package
+java -jar applications/matches-service/target/matches-service-1.0-SNAPSHOT.jar 8082 matches-1 data/matches.db http://localhost:8090
+curl -i http://localhost:8082/health
+```
+
+### Contrato HTTP
+
+Todas las rutas de salas exigen la cabecera `Authorization: Bearer <token>` y ninguna necesita cuerpo.
+
+| Método y ruta | Uso | Respuesta |
+|---|---|---|
+| `POST /matches/rooms` | Crear una sala; quien la crea juega con blancas | 201; sala |
+| `POST /matches/rooms/{id}/join` | Unirse con el código; el segundo jugador juega con negras | 200; sala |
+| `GET /matches/rooms/{id}` | Consultar una sala | 200; sala |
+
+`status` es `WAITING` mientras falta el segundo jugador y `READY` cuando está completa. `black` sólo aparece en las salas completas:
+
+```json
+{"id": "K7M2QX4B", "status": "READY", "white": "player-1", "black": "player-2"}
+```
+
+| Código | Errores |
+|---|---|
+| 401 | `INVALID_SESSION` |
+| 404 | `ROOM_NOT_FOUND` |
+| 409 | `ALREADY_IN_ROOM`, `ROOM_FULL` |
+| 500 | `INTERNAL_ERROR` |
+| 503 | `SERVICE_UNAVAILABLE` |
+
+### Conectar a dos usuarios
+
+Quien crea la sala comparte su código de ocho letras y números, sin caracteres que se confundan como `0` y `O`. El otro usuario se une con ese código. La plaza se asigna en una sola operación de la base de datos, así que si dos personas se unen a la vez sólo entra una. Con la sala completa, cualquiera de los dos inicia la partida en `game-service` usando el mismo código.
+
 ## Ejecutar game-service
 
 Los argumentos son el puerto, el identificador de la instancia, el archivo de la base de datos y la dirección de entrada a los demás servicios. La base de datos se crea sola si no existe.
@@ -77,7 +116,7 @@ java -jar applications/game-service/target/game-service-1.0-SNAPSHOT.jar 8083 ga
 curl -i http://localhost:8083/health
 ```
 
-`game-service` consulta la sesión a `players-service` y la sala a `matches-service`, que todavía no está implementado. Hasta entonces no se pueden iniciar partidas.
+`game-service` consulta la sesión a `players-service` y la sala a `matches-service`. Ambas consultas usan la dirección de entrada, con las rutas `/api/players/...` y `/api/matches/...`. Esa entrada será NGINX, que todavía no está incluido; sin ella, las rutas de partidas devuelven 503.
 
 ### Contrato HTTP
 
