@@ -11,6 +11,7 @@ El proyecto está en construcción. Este documento crece con cada incremento y s
 
 ## Módulos
 
+- `applications/players-service`: servicio web de usuarios, jugadores y sesiones.
 - `applications/game-service`: servicio web de partidas. Contiene el dominio de ajedrez, guarda las partidas en SQLite y valida cada jugada.
 
 ## Pruebas
@@ -18,6 +19,53 @@ El proyecto está en construcción. Este documento crece con cada incremento y s
 ```shell
 mvn test
 ```
+
+## Ejecutar players-service
+
+Los argumentos son el puerto, el identificador de la instancia y el archivo de la base de datos, que se crea sola si no existe. Varias instancias pueden compartir el mismo archivo en la misma máquina.
+
+```shell
+mvn package
+java -jar applications/players-service/target/players-service-1.0-SNAPSHOT.jar 8081 players-1 data/players.db
+curl -i http://localhost:8081/health
+```
+
+### Contrato HTTP
+
+| Método y ruta | Uso | Respuesta |
+|---|---|---|
+| `POST /players/users` | Registrar un usuario y su jugador | 201; `userId`, `playerId`, `alias` |
+| `POST /players/sessions` | Iniciar sesión | 201; `token`, `userId`, `playerId` |
+| `GET /players/sessions/me` | Identificar la sesión | 200; `userId`, `playerId` |
+| `DELETE /players/sessions/me` | Cerrar la sesión | 204 |
+| `DELETE /players/users/me` | Dar de baja al usuario | 204 |
+| `GET /players/{playerId}` | Consultar un jugador, sin sesión | 200; `playerId`, `alias` |
+
+Las rutas terminadas en `me` exigen la cabecera `Authorization: Bearer <token>`. El registro y el inicio de sesión reciben el mismo cuerpo:
+
+```json
+{"alias": "alice", "password": "fictional-pass"}
+```
+
+El alias tiene entre 3 y 20 letras sin tilde, números, guiones o guiones bajos, y no distingue mayúsculas. La contraseña tiene entre 8 y 128 caracteres.
+
+| Código | Errores |
+|---|---|
+| 400 | `INVALID_REQUEST` |
+| 401 | `INVALID_CREDENTIALS`, `INVALID_SESSION` |
+| 404 | `PLAYER_NOT_FOUND` |
+| 409 | `ALIAS_TAKEN` |
+| 500 | `INTERNAL_ERROR` |
+
+### Usuarios y jugadores
+
+`User` es la cuenta con la que se entra; `Player` es la identidad que aparece en las partidas. Al dar de baja un usuario se invalidan sus sesiones y ya no puede entrar, pero su jugador se conserva para el histórico y su alias no se puede reutilizar.
+
+De la contraseña sólo se guarda un resumen PBKDF2 con una sal distinta para cada usuario.
+
+### Límites
+
+Las sesiones no caducan: duran hasta cerrarlas o dar de baja al usuario. No hay recuperación de contraseña ni límite de intentos, y la comunicación local es HTTP sin cifrar. No se deben usar contraseñas reales.
 
 ## Ejecutar game-service
 
@@ -29,7 +77,7 @@ java -jar applications/game-service/target/game-service-1.0-SNAPSHOT.jar 8083 ga
 curl -i http://localhost:8083/health
 ```
 
-`game-service` consulta la sesión y la sala a otros dos servicios que todavía no están implementados. Hasta entonces sólo responde `/health`; las demás rutas devuelven 503.
+`game-service` consulta la sesión a `players-service` y la sala a `matches-service`, que todavía no está implementado. Hasta entonces no se pueden iniciar partidas.
 
 ### Contrato HTTP
 
