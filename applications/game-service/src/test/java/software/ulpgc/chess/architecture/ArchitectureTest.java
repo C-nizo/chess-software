@@ -31,6 +31,17 @@ class ArchitectureTest {
                 .toList());
     }
 
+    @Test
+    void gamesAreOnlyBuiltByTheFactoryThatValidatesThem() throws IOException {
+        try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
+            List<String> builders = files.filter(Files::isRegularFile)
+                    .filter(file -> linesOf(file).anyMatch(line -> line.contains("Game.builder(")))
+                    .map(file -> file.getFileName().toString())
+                    .toList();
+            assertEquals(List.of("GameFactory.java"), builders);
+        }
+    }
+
     private boolean isExternal(String line) {
         return !line.matches("import (static )?(java|software\\.ulpgc\\.chess\\.architecture)\\..*");
     }

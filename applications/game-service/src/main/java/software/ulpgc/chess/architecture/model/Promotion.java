@@ -18,6 +18,11 @@ public enum Promotion {
         return symbol;
     }
 
+    public static Promotion of(String value) {
+        if (value.length() != 1) throw new IllegalArgumentException("Unknown promotion: " + value);
+        return of(value.charAt(0));
+    }
+
     public static Promotion of(char symbol) {
         return Arrays.stream(values())
                 .filter(promotion -> promotion.symbol == symbol)
