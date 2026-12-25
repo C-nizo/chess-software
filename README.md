@@ -41,7 +41,7 @@ curl -i http://localhost:8081/health
 | `DELETE /players/users/me` | Dar de baja al usuario | 204 |
 | `GET /players/{playerId}` | Consultar un jugador, sin sesión | 200; `playerId`, `alias` |
 
-Las rutas terminadas en `me` exigen la cabecera `Authorization: Bearer <token>`. El registro y el inicio de sesión reciben el mismo cuerpo:
+Las rutas terminadas en `me` exigen la cabecera `Authorization: Bearer <token>`. El registro y el inicio de sesión reciben las credenciales sólo en el cuerpo JSON; los parámetros de la URL se ignoran:
 
 ```json
 {"alias": "alice", "password": "fictional-pass"}

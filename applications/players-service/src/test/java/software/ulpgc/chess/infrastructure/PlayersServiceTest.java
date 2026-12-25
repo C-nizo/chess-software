@@ -71,6 +71,21 @@ class PlayersServiceTest {
         assertFailure(400, "INVALID_REQUEST", send("POST", "/players/users", "", body));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"/players/users", "/players/sessions"})
+    void ignoresCredentialsInTheUrl(String path) throws Exception {
+        register("alice", PASSWORD);
+        assertFailure(400, "INVALID_REQUEST", send("POST", path + "?alias=alice&password=" + PASSWORD, "", ""));
+        assertFailure(400, "INVALID_REQUEST", send("POST", path + "?password=" + PASSWORD, "", "{\"alias\":\"alice\"}"));
+    }
+
+    @Test
+    void urlParametersDoNotReplaceTheBody() throws Exception {
+        String url = "/players/users?alias=mallory&password=another-pass";
+        assertEquals("alice", value(send("POST", url, "", credentials("alice", PASSWORD)), "alias"));
+        assertEquals(201, login("alice", PASSWORD).statusCode());
+    }
+
     @Test
     void opensASessionThatIdentifiesThePlayer() throws Exception {
         HttpResponse<String> registration = register("alice", PASSWORD);

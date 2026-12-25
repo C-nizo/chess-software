@@ -18,7 +18,6 @@ public class JavalinContextInput implements Operation.Input {
 
     public JavalinContextInput(Context context) {
         addBody(context.body());
-        context.queryParamMap().forEach((key, parameters) -> values.put(key, parameters.getFirst()));
         values.putAll(context.pathParamMap());
         values.remove("token");
         addToken(context.header("Authorization"));
