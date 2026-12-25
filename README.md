@@ -8,6 +8,7 @@ El proyecto está en construcción. Este documento crece con cada incremento y s
 
 - JDK 27
 - Maven 3.9 o posterior, ejecutándose con ese JDK
+- Docker Desktop con Docker Compose, para NGINX y Consul
 
 ## Módulos
 
@@ -15,6 +16,7 @@ El proyecto está en construcción. Este documento crece con cada incremento y s
 - `applications/matches-service`: servicio web de salas, donde se encuentran los dos jugadores.
 - `applications/game-service`: servicio web de partidas. Contiene el dominio de ajedrez, guarda las partidas en SQLite y valida cada jugada.
 - `applications/chess-client`: aplicación de escritorio para jugar, recuperar y observar partidas.
+- `load-balancer`: configuración de NGINX y Consul, por donde pasan todas las peticiones.
 
 ## Pruebas
 
@@ -22,15 +24,72 @@ El proyecto está en construcción. Este documento crece con cada incremento y s
 mvn test
 ```
 
-## Ejecutar players-service
+## Ejecutar el sistema completo
 
-Los argumentos son el puerto, el identificador de la instancia y el archivo de la base de datos, que se crea sola si no existe. Varias instancias pueden compartir el mismo archivo en la misma máquina.
+NGINX y Consul se ejecutan en contenedores; los servicios Java, directamente en el equipo. Los comandos se lanzan desde la raíz del proyecto, cada servicio en su propia terminal y en este orden:
 
 ```shell
 mvn package
-java -jar applications/players-service/target/players-service-1.0-SNAPSHOT.jar 8081 players-1 data/players.db
-curl -i http://localhost:8081/health
+docker compose -f load-balancer/compose.yaml up -d --wait
+java -jar applications/players-service/target/players-service-1.0-SNAPSHOT.jar 8081 players-1 data/players.db http://localhost:8500
+java -jar applications/players-service/target/players-service-1.0-SNAPSHOT.jar 8084 players-2 data/players.db http://localhost:8500
+java -jar applications/matches-service/target/matches-service-1.0-SNAPSHOT.jar 8082 matches-1 data/matches.db http://localhost:8090 http://localhost:8500
+java -jar applications/game-service/target/game-service-1.0-SNAPSHOT.jar 8083 game-1 data/games.db http://localhost:8090 http://localhost:8500
+java -jar applications/chess-client/target/chess-client-1.0-SNAPSHOT.jar http://localhost:8090
 ```
+
+El último comando abre un cliente; se repite para cada usuario. Las dos instancias de `players-service` son iguales y comparten la base de datos, así que una sesión abierta en una vale en la otra.
+
+| Componente | Puerto |
+|---|---|
+| NGINX, entrada pública | 8090 |
+| Consul, API e interfaz web | 8500 |
+| `players-service` | 8081 y 8084 |
+| `matches-service` | 8082 |
+| `game-service` | 8083 |
+
+### Descubrimiento y balanceo
+
+1. Al arrancar, cada instancia se registra en Consul con su identificador, dirección, puerto y comprobación de salud. Si el registro falla, la instancia se detiene.
+2. Consul consulta `/health` cada 5 segundos y retira de su DNS las instancias que no responden.
+3. NGINX pregunta a ese DNS qué instancias están sanas y reparte las peticiones entre ellas, sin reiniciarse ni cambiar su configuración.
+
+| Ruta pública | Servicio | Ruta interna |
+|---|---|---|
+| `/api/players/...` | `players-service` | `/players/...` |
+| `/api/matches/...` | `matches-service` | `/matches/...` |
+| `/api/games/...` | `game-service` | `/games/...` |
+
+El cliente y los servicios sólo conocen la entrada pública. Las rutas internas no se pueden pedir desde ella.
+
+### Comprobar el reparto y la caída de una réplica
+
+La cabecera `X-Node` indica qué instancia ha respondido. Con las dos réplicas en marcha, al repetir esta petición se alternan `players-1` y `players-2`; el 401 es correcto porque no lleva sesión:
+
+```shell
+curl -i http://localhost:8090/api/players/sessions/me
+```
+
+Al detener `players-1`, todas las respuestas pasan a ser de `players-2` y las sesiones siguen siendo válidas. Al arrancarla de nuevo con el mismo comando, vuelve a recibir peticiones en unos segundos. Las instancias y su estado se ven en http://localhost:8500.
+
+### Detener el sistema
+
+Se detienen los servicios con `Ctrl+C` y después los contenedores. Las partidas se conservan en `data/`.
+
+```shell
+docker compose -f load-balancer/compose.yaml down
+```
+
+### Límites de la infraestructura
+
+- Consul funciona en modo de desarrollo y no guarda los registros. Si se reinicia, hay que arrancar de nuevo los servicios.
+- Sólo `players-service` tiene réplica, y ambas instancias comparten un archivo del mismo equipo. Protege de la caída de un proceso, no de la del equipo.
+- Un servicio que se recupera tarda unos 10 segundos en volver a recibir peticiones.
+- `host.docker.internal` requiere Docker Desktop.
+
+## players-service
+
+Los argumentos son el puerto, el identificador de la instancia, el archivo de la base de datos, que se crea sola si no existe, y la dirección de Consul. Varias instancias pueden compartir el mismo archivo en la misma máquina.
 
 ### Contrato HTTP
 
@@ -69,15 +128,9 @@ De la contraseña sólo se guarda un resumen PBKDF2 con una sal distinta para ca
 
 Las sesiones no caducan: duran hasta cerrarlas o dar de baja al usuario. No hay recuperación de contraseña ni límite de intentos, y la comunicación local es HTTP sin cifrar. No se deben usar contraseñas reales.
 
-## Ejecutar matches-service
+## matches-service
 
-Los argumentos son el puerto, el identificador de la instancia, el archivo de la base de datos y la dirección de entrada a los demás servicios, que se usa para validar la sesión en `players-service`.
-
-```shell
-mvn package
-java -jar applications/matches-service/target/matches-service-1.0-SNAPSHOT.jar 8082 matches-1 data/matches.db http://localhost:8090
-curl -i http://localhost:8082/health
-```
+Los argumentos son el puerto, el identificador de la instancia, el archivo de la base de datos, la dirección de entrada a los demás servicios, que se usa para validar la sesión en `players-service`, y la dirección de Consul.
 
 ### Contrato HTTP
 
@@ -107,17 +160,11 @@ Todas las rutas de salas exigen la cabecera `Authorization: Bearer <token>` y ni
 
 Quien crea la sala comparte su código de ocho letras y números, sin caracteres que se confundan como `0` y `O`. El otro usuario se une con ese código. La plaza se asigna en una sola operación de la base de datos, así que si dos personas se unen a la vez sólo entra una. Con la sala completa, cualquiera de los dos inicia la partida en `game-service` usando el mismo código.
 
-## Ejecutar game-service
+## game-service
 
-Los argumentos son el puerto, el identificador de la instancia, el archivo de la base de datos y la dirección de entrada a los demás servicios. La base de datos se crea sola si no existe.
+Los argumentos son el puerto, el identificador de la instancia, el archivo de la base de datos, la dirección de entrada a los demás servicios y la dirección de Consul. La base de datos se crea sola si no existe.
 
-```shell
-mvn package
-java -jar applications/game-service/target/game-service-1.0-SNAPSHOT.jar 8083 game-1 data/games.db http://localhost:8090
-curl -i http://localhost:8083/health
-```
-
-`game-service` consulta la sesión a `players-service` y la sala a `matches-service`. Ambas consultas usan la dirección de entrada, con las rutas `/api/players/...` y `/api/matches/...`. Esa entrada será NGINX, que todavía no está incluido; sin ella, las rutas de partidas devuelven 503.
+`game-service` consulta la sesión a `players-service` y la sala a `matches-service`. Ambas consultas usan la dirección de entrada, con las rutas `/api/players/...` y `/api/matches/...`. Si alguno no responde, las rutas de partidas devuelven 503.
 
 ### Contrato HTTP
 
@@ -170,14 +217,9 @@ Cualquier usuario con sesión que conozca el código puede consultar la partida,
 
 La tabla `games` guarda el identificador, la versión, la fecha de actualización y la partida en JSON: jugadores, fecha de creación, posición inicial y movimientos. Al recuperarla se repiten los movimientos y se validan de nuevo. Un movimiento sólo se guarda si la versión almacenada es la inmediatamente anterior, así que de dos jugadas simultáneas se acepta una.
 
-## Ejecutar chess-client
+## chess-client
 
-El único argumento es la dirección de entrada a los servicios. El cliente sólo usa las rutas públicas `/api/players/...`, `/api/matches/...` y `/api/games/...`; esa entrada será NGINX, que todavía no está incluido.
-
-```shell
-mvn package
-java -jar applications/chess-client/target/chess-client-1.0-SNAPSHOT.jar http://localhost:8090
-```
+El único argumento es la dirección de entrada a los servicios. El cliente sólo usa las rutas públicas `/api/players/...`, `/api/matches/...` y `/api/games/...`.
 
 - **Jugar:** quien crea la sala comparte el código que aparece en pantalla. El segundo jugador lo escribe y pulsa «Entrar o continuar». La partida empieza sola cuando están los dos.
 - **Mover:** al pulsar una pieza se marcan sus destinos válidos, que calcula `game-service`. Al coronar se elige la pieza.
