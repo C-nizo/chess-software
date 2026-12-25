@@ -1,0 +1,246 @@
+package software.ulpgc.chess.infrastructure.adapters.in;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import software.ulpgc.chess.architecture.Failure;
+import software.ulpgc.chess.architecture.model.*;
+import software.ulpgc.chess.architecture.operations.AccessOperation;
+import software.ulpgc.chess.architecture.operations.FakeChessService;
+import software.ulpgc.chess.architecture.operations.GameOperation;
+import software.ulpgc.chess.architecture.operations.RoomOperation;
+
+import javax.swing.AbstractButton;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.SwingUtilities;
+import javax.swing.text.JTextComponent;
+import java.awt.Component;
+import java.awt.Container;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.FutureTask;
+import java.util.function.BooleanSupplier;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static software.ulpgc.chess.architecture.operations.FakeChessService.*;
+
+class ChessViewTest {
+    private static final int REFRESH_MILLIS = 20;
+    private final FakeChessService service = new FakeChessService();
+    private final List<MatchPanel> panels = new ArrayList<>();
+
+    @AfterEach
+    void closePanels() throws Exception {
+        onScreen(() -> {
+            panels.forEach(MatchPanel::close);
+            return null;
+        });
+    }
+
+    @Test
+    void createsAnAccountAndResumesTheRoomWithItsCode() throws Exception {
+        ChessView view = onScreen(() -> new ChessView(new AccessOperation(service), new RoomOperation(service), new GameOperation(service), 60_000));
+        type(view, "alias", "alice");
+        type(view, "password", "fictional-pass");
+        click(view, "register");
+        waitUntil(() -> has(view, "create"));
+        click(view, "create");
+        waitUntil(() -> has(view, "room-code"));
+        assertEquals(CODE.value(), textOf(view, "room-code"));
+        click(view, "back");
+        type(view, "code", CODE.value());
+        click(view, "join");
+        waitUntil(() -> has(view, "role"));
+        assertEquals("Juegas con blancas", textOf(view, "role"));
+        assertEquals(0, onScreen(service::joins));
+    }
+
+    @Test
+    void explainsAccessErrors() throws Exception {
+        ChessView view = onScreen(() -> new ChessView(new AccessOperation(service), new RoomOperation(service), new GameOperation(service), 60_000));
+        type(view, "alias", "alice");
+        type(view, "password", "wrong-password");
+        click(view, "enter");
+        waitUntil(() -> textOf(view, "access-message").equals(FailureText.of(Failure.INVALID_CREDENTIALS)));
+    }
+
+    @Test
+    void playsBySelectingAPieceAndItsDestination() throws Exception {
+        MatchPanel panel = panelFor("alice");
+        waitUntil(() -> textOf(panel, "status").equals("Es tu turno."));
+        press(panel, "e2");
+        waitUntil(() -> viewOf(panel).isDestination(Square.at("e3")));
+        press(panel, "e3");
+        waitUntil(() -> textOf(panel, "status").equals("Turno de bob."));
+        waitUntil(() -> movesIn(panel) == 1 && viewOf(panel).isLastMove(Square.at("e3")));
+        assertEquals(List.of(new Move(Square.at("e2"), Square.at("e3"), Optional.empty())), onScreen(service::moves));
+    }
+
+    @Test
+    void receivesTheOpponentMoves() throws Exception {
+        MatchPanel white = panelFor("alice");
+        MatchPanel black = panelFor("bob");
+        waitUntil(() -> textOf(black, "status").equals("Turno de alice."));
+        press(white, "e2");
+        waitUntil(() -> viewOf(white).isDestination(Square.at("e3")));
+        press(white, "e3");
+        waitUntil(() -> textOf(black, "status").equals("Es tu turno."));
+        assertEquals(Side.Black, viewOf(black).bottom());
+    }
+
+    @Test
+    void watcherCannotSelectPieces() throws Exception {
+        service.setGame(initialState());
+        MatchPanel panel = panelFor("carol");
+        waitUntil(() -> textOf(panel, "status").equals("Turno de alice."));
+        press(panel, "e2");
+        press(panel, "e3");
+        assertEquals(Optional.empty(), viewOf(panel).selected());
+        assertEquals(List.of(), onScreen(service::moves));
+        assertEquals("Observando: no puedes mover", textOf(panel, "role"));
+    }
+
+    @Test
+    void asksForThePromotionPiece() throws Exception {
+        FakeChessService promoting = new FakeChessService() {
+            @Override
+            public CompletableFuture<List<Destination>> findDestinations(Session session, RoomCode code, Square from) {
+                return CompletableFuture.completedFuture(
+                        List.of(new Destination(Square.at("e3"), List.of(PieceType.Queen, PieceType.Knight))));
+            }
+        };
+        MatchPanel panel = panelFor("alice", promoting);
+        waitUntil(() -> textOf(panel, "status").equals("Es tu turno."));
+        press(panel, "e2");
+        waitUntil(() -> viewOf(panel).isDestination(Square.at("e3")));
+        press(panel, "e3");
+        waitUntil(() -> !promoting.moves().isEmpty());
+        assertEquals(Optional.of(PieceType.Knight), onScreen(promoting::moves).getFirst().promotion());
+    }
+
+    @Test
+    void recoversFromLostConnections() throws Exception {
+        MatchPanel panel = panelFor("alice");
+        waitUntil(() -> textOf(panel, "status").equals("Es tu turno."));
+        onScreen(() -> {
+            service.failWith(Failure.CONNECTION_FAILED);
+            return null;
+        });
+        waitUntil(() -> textOf(panel, "notice").startsWith("No hay conexión con el servidor."));
+        onScreen(() -> {
+            service.recover();
+            return null;
+        });
+        waitUntil(() -> textOf(panel, "notice").isEmpty());
+    }
+
+    @Test
+    void closedPanelsStopAsking() throws Exception {
+        MatchPanel panel = panelFor("alice");
+        waitUntil(() -> service.gameRequests() > 1);
+        onScreen(() -> {
+            panel.close();
+            return null;
+        });
+        Thread.sleep(3 * REFRESH_MILLIS);
+        int requests = onScreen(service::gameRequests);
+        Thread.sleep(10 * REFRESH_MILLIS);
+        assertEquals(requests, onScreen(service::gameRequests));
+    }
+
+    @Test
+    void boardFacesThePlayer() throws Exception {
+        assertEquals(Optional.of(Square.at("a8")), squareAtOrigin(Side.White));
+        assertEquals(Optional.of(Square.at("h1")), squareAtOrigin(Side.Black));
+    }
+
+    private Optional<Square> squareAtOrigin(Side bottom) throws Exception {
+        return onScreen(() -> {
+            BoardPanel board = new BoardPanel(BoardView.empty(bottom), square -> {});
+            board.setSize(640, 640);
+            assertEquals(Optional.empty(), board.squareAt(-1, 5));
+            assertEquals(Optional.empty(), board.squareAt(640, 5));
+            return board.squareAt(5, 5);
+        });
+    }
+
+    private MatchPanel panelFor(String alias) throws Exception {
+        return panelFor(alias, service);
+    }
+
+    private MatchPanel panelFor(String alias, FakeChessService service) throws Exception {
+        return onScreen(() -> {
+            service.setRoom("alice", "bob");
+            Session session = sessionOf(alias);
+            RoomOperation rooms = new RoomOperation(service);
+            Match match = (alias.equals("carol") ? rooms.watch(session, CODE.value()) : rooms.enter(session, CODE.value())).join();
+            MatchPanel panel = new MatchPanel(match, new GameOperation(service), options -> Optional.of(options.getLast()), REFRESH_MILLIS, () -> {}, () -> {});
+            panels.add(panel);
+            return panel;
+        });
+    }
+
+    private void press(MatchPanel panel, String square) throws Exception {
+        onScreen(() -> {
+            panel.squarePressed(Square.at(square));
+            return null;
+        });
+    }
+
+    private void type(Container view, String name, String text) throws Exception {
+        onScreen(() -> {
+            ((JTextComponent) find(view, name)).setText(text);
+            return null;
+        });
+    }
+
+    private void click(Container view, String name) throws Exception {
+        onScreen(() -> {
+            ((AbstractButton) find(view, name)).doClick(0);
+            return null;
+        });
+    }
+
+    private BoardView viewOf(MatchPanel panel) {
+        return ((BoardPanel) find(panel, "board")).view();
+    }
+
+    private int movesIn(MatchPanel panel) {
+        return ((JList<?>) find(panel, "moves")).getModel().getSize();
+    }
+
+    private String textOf(Container view, String name) {
+        return find(view, name) instanceof JLabel label ? label.getText() : ((JTextComponent) find(view, name)).getText();
+    }
+
+    private boolean has(Container view, String name) {
+        return componentsIn(view).anyMatch(component -> name.equals(component.getName()));
+    }
+
+    private Component find(Container view, String name) {
+        return componentsIn(view).filter(component -> name.equals(component.getName())).findFirst().orElseThrow();
+    }
+
+    private Stream<Component> componentsIn(Component component) {
+        return component instanceof Container container
+                ? Stream.concat(Stream.of(component), Stream.of(container.getComponents()).flatMap(this::componentsIn))
+                : Stream.of(component);
+    }
+
+    private void waitUntil(BooleanSupplier condition) throws Exception {
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+            while (!onScreen(condition::getAsBoolean)) Thread.sleep(5);
+        });
+    }
+
+    private <T> T onScreen(Callable<T> action) throws Exception {
+        FutureTask<T> task = new FutureTask<>(action);
+        SwingUtilities.invokeAndWait(task);
+        return task.get();
+    }
+}
