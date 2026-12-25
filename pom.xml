@@ -9,6 +9,7 @@
 
     <modules>
         <module>applications/players-service</module>
+        <module>applications/matches-service</module>
         <module>applications/game-service</module>
     </modules>
 
