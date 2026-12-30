@@ -82,10 +82,10 @@ class HttpChessServiceTest {
 
     @Test
     void readsRooms() {
-        response = "{\"id\":\"K7M2QX4B\",\"status\":\"WAITING\",\"white\":\"p1\"}";
+        response = "{\"id\":\"K7M2QX4B\",\"white\":\"p1\"}";
         assertEquals(new Room(code, new PlayerId("p1"), Optional.empty()), service.createRoom(session).join());
         assertRequest("POST /api/matches/rooms", "");
-        response = "{\"id\":\"K7M2QX4B\",\"status\":\"READY\",\"white\":\"p1\",\"black\":\"p2\"}";
+        response = "{\"id\":\"K7M2QX4B\",\"white\":\"p1\",\"black\":\"p2\"}";
         assertTrue(service.joinRoom(session, code).join().isReady());
         assertRequest("POST /api/matches/rooms/K7M2QX4B/join", "");
         assertTrue(service.findRoom(session, code).join().isReady());

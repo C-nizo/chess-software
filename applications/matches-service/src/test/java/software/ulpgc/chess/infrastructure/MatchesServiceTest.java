@@ -58,7 +58,7 @@ class MatchesServiceTest {
     void creatorWaitsWithWhite() throws Exception {
         HttpResponse<String> response = send("POST", "/matches/rooms", "alice");
         assertEquals(201, response.statusCode());
-        assertEquals("{\"id\":\"" + idIn(response) + "\",\"status\":\"WAITING\",\"white\":\"alice\"}", response.body());
+        assertEquals("{\"id\":\"" + idIn(response) + "\",\"white\":\"alice\"}", response.body());
         assertEquals(response.body(), send("GET", "/matches/rooms/" + idIn(response), "carol").body());
     }
 
@@ -67,7 +67,7 @@ class MatchesServiceTest {
         String id = createRoom();
         HttpResponse<String> response = join(id, "bob");
         assertEquals(200, response.statusCode());
-        assertEquals("{\"id\":\"" + id + "\",\"status\":\"READY\",\"white\":\"alice\",\"black\":\"bob\"}", response.body());
+        assertEquals("{\"id\":\"" + id + "\",\"white\":\"alice\",\"black\":\"bob\"}", response.body());
         assertEquals(response.body(), send("GET", "/matches/rooms/" + id, "alice").body());
     }
 

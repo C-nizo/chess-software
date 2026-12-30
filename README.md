@@ -474,10 +474,10 @@ Todas las rutas de salas exigen la cabecera `Authorization: Bearer <token>` y ni
 | `POST /matches/rooms/{id}/join` | Unirse con el código; el segundo jugador juega con negras | 200; sala |
 | `GET /matches/rooms/{id}` | Consultar una sala | 200; sala |
 
-`status` es `WAITING` mientras falta el segundo jugador y `READY` cuando está completa. `black` sólo aparece en las salas completas:
+`black` sólo aparece cuando la sala está completa, es decir, cuando ya tiene segundo jugador:
 
 ```json
-{"id": "K7M2QX4B", "status": "READY", "white": "player-1", "black": "player-2"}
+{"id": "K7M2QX4B", "white": "player-1", "black": "player-2"}
 ```
 
 | Código | Errores |
