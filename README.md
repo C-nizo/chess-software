@@ -643,4 +643,4 @@ Respuestas obtenidas en esa misma ejecución. Tras las cinco primeras, la partid
 - Sólo `players-service` tiene réplica, y ambas instancias comparten un archivo del mismo equipo. Protege de la caída de un proceso, no de la del equipo.
 - Un servicio que se recupera tarda unos 10 segundos en volver a recibir peticiones.
 - `host.docker.internal` requiere Docker Desktop.
-- En Windows se han observado bloqueos ocasionales de la red local, de unos 10 segundos cada uno y a veces varios seguidos. Mientras duran, el cliente avisa y conserva el tablero; después continúa solo. Conviene arrancar los servicios con antelación y comprobar que responden.
+- En Windows se han observado bloqueos ocasionales de la red local, normalmente de unos 10 segundos, aunque se ha llegado a observar uno de unos 40. Mientras duran, el cliente avisa y conserva el tablero; después continúa solo. Conviene arrancar los servicios con antelación y comprobar que responden.
