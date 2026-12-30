@@ -17,9 +17,9 @@ public class Main {
         int port = Integer.parseInt(args[0]);
         String nodeId = args[1];
         Path database = Path.of(args[2]);
-        JsonServiceClient gateway = new JsonServiceClient(HttpClient.newHttpClient(), args[3]);
+        JsonServiceClient serviceClient = new JsonServiceClient(HttpClient.newHttpClient(), args[3]);
 
-        Javalin app = new MatchesService(nodeId, SqliteRoomStore.at(database), new HttpPlayersService(gateway))
+        Javalin app = new MatchesService(nodeId, SqliteRoomStore.at(database), new HttpPlayersService(serviceClient))
                 .createApp()
                 .start(port);
 

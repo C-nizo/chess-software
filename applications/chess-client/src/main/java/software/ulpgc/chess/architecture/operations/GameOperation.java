@@ -19,7 +19,7 @@ public class GameOperation implements GameInteraction {
 
     @Override
     public CompletableFuture<Optional<GameState>> refresh(Match match) {
-        return received(match).thenApply(state -> state.map(match::update));
+        return requestState(match).thenApply(state -> state.map(match::update));
     }
 
     @Override
@@ -42,7 +42,7 @@ public class GameOperation implements GameInteraction {
         return service.aliasOf(state.white()).thenCombine(service.aliasOf(state.black()), PlayerNames::new);
     }
 
-    private CompletableFuture<Optional<GameState>> received(Match match) {
+    private CompletableFuture<Optional<GameState>> requestState(Match match) {
         if (match.isWatching()) return findStarted(match);
         return match.latest().isPresent() ? find(match) : startWhenReady(match);
     }
