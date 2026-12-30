@@ -369,6 +369,8 @@ classDiagram
 - Enroque corto y largo, captura al paso y promoción a dama, torre, alfil o caballo.
 - Jaque, prohibición de dejar al propio rey en jaque, jaque mate y ahogado.
 
+Es un subconjunto de las reglas oficiales. La partida sólo termina por jaque mate o por ahogado; lo que queda fuera se indica en [Límites conocidos](#límites-conocidos).
+
 ## Modelo de datos
 
 Cada servicio crea su propia base de datos SQLite. Las líneas discontinuas unen datos de servicios distintos: son identificadores, no claves ajenas.
@@ -610,7 +612,7 @@ Respuestas obtenidas en esa misma ejecución. Tras las cinco primeras, la partid
 
 **Reglas**
 
-- No se adjudican tablas por repetición, por la regla de los 50 movimientos ni por material insuficiente, aunque se conservan los contadores de FEN.
+- No se adjudican tablas por repetición, por las reglas de los 50 y los 75 movimientos ni por material insuficiente. Los contadores de FEN se actualizan en cada jugada, pero no terminan la partida.
 - No hay reloj, abandono, oferta de tablas ni inteligencia artificial.
 
 **Usuarios y seguridad**
