@@ -565,14 +565,14 @@ El único argumento es la dirección de entrada a los servicios. El cliente sól
 mvn test
 ```
 
-Son 266 y no necesitan Docker ni otros servicios. GitHub Actions las repite en cada publicación.
+Son 280 y no necesitan Docker ni otros servicios. GitHub Actions las repite en cada publicación.
 
 | Módulo | Pruebas | Qué comprueban |
 |---|---|---|
 | `game-service` | 147 | Reglas, conteo de jugadas legales frente a valores conocidos, FEN, casos de uso, API, persistencia y reinicio |
 | `players-service` | 46 | Registro, sesiones, baja, contraseñas y API |
 | `matches-service` | 26 | Salas, uniones simultáneas y API |
-| `chess-client` | 47 | Interacciones, reproducción e interfaz con un doble del servidor, y adaptador HTTP |
+| `chess-client` | 61 | Código de sala, interacciones, reproducción e interfaz con un doble del servidor, y adaptador HTTP |
 
 Los dobles de prueba sustituyen puertos sin cambiar el núcleo: `InMemoryGameStore` por SQLite y `FakeChessService` por los servicios web.
 

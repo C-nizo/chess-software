@@ -78,7 +78,7 @@ class OperationsTest {
     void rejectsThirdPlayersAndWrongCodes() {
         service.setRoom("alice", "bob");
         assertFailure(Failure.ROOM_FULL, rooms.enter(carol, CODE.value()));
-        assertFailure(Failure.ROOM_NOT_FOUND, rooms.enter(carol, "UNKNOWN"));
+        assertFailure(Failure.ROOM_NOT_FOUND, rooms.enter(carol, "ABCDEFGH"));
         assertFailure(Failure.INVALID_CODE, rooms.enter(carol, ""));
         assertFailure(Failure.INVALID_CODE, rooms.watch(carol, "../games"));
     }
