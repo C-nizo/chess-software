@@ -80,7 +80,10 @@ public record Board(Map<Square, Piece> pieces) {
     }
 
     public Board next(Square from, Square to, Piece piece) {
-        return without(from).with(to, piece);
+        Map<Square, Piece> pieces = new HashMap<>(this.pieces);
+        pieces.remove(from);
+        pieces.put(to, piece);
+        return new Board(pieces);
     }
 
     public boolean isPathClear(Square from, Square to) {
