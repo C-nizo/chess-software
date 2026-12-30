@@ -36,6 +36,7 @@ class HttpChessServiceTest {
     private String request;
     private String requestBody;
     private String authorization;
+    private String contentType;
 
     @BeforeEach
     void startServer() throws IOException {
@@ -44,6 +45,7 @@ class HttpChessServiceTest {
             request = exchange.getRequestMethod() + " " + exchange.getRequestURI();
             requestBody = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             authorization = exchange.getRequestHeaders().getFirst("Authorization");
+            contentType = exchange.getRequestHeaders().getFirst("Content-Type");
             byte[] body = response.getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(status, body.length == 0 ? -1 : body.length);
             exchange.getResponseBody().write(body);
@@ -171,6 +173,7 @@ class HttpChessServiceTest {
     private void assertRequest(String request, String body) {
         assertEquals(request, this.request);
         assertEquals(body, requestBody);
+        assertEquals(body.isEmpty() ? null : "application/json", contentType);
     }
 
     private void assertFailure(Failure failure, CompletableFuture<?> result) {

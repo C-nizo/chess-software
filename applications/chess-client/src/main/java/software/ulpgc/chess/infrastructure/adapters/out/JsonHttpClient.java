@@ -31,11 +31,11 @@ public class JsonHttpClient {
     }
 
     <T> CompletableFuture<T> send(String method, String path, String token, Object body, Class<T> type) {
-        return send(request(method, path, json(body)).header("Authorization", "Bearer " + token), type);
+        return send(jsonRequest(method, path, body).header("Authorization", "Bearer " + token), type);
     }
 
     <T> CompletableFuture<T> sendPublic(String method, String path, Object body, Class<T> type) {
-        return send(request(method, path, json(body)), type);
+        return send(jsonRequest(method, path, body), type);
     }
 
     <T> CompletableFuture<T> getPublic(String path, Class<T> type) {
@@ -46,8 +46,8 @@ public class JsonHttpClient {
         return HttpRequest.newBuilder(URI.create(baseUrl + path)).method(method, body).timeout(TIMEOUT);
     }
 
-    private BodyPublisher json(Object body) {
-        return BodyPublishers.ofString(gson.toJson(body));
+    private HttpRequest.Builder jsonRequest(String method, String path, Object body) {
+        return request(method, path, BodyPublishers.ofString(gson.toJson(body))).header("Content-Type", "application/json");
     }
 
     private <T> CompletableFuture<T> send(HttpRequest.Builder request, Class<T> type) {
