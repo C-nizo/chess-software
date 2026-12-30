@@ -52,10 +52,10 @@ public enum CastlingRight {
     }
 
     public boolean isLostBy(Move move) {
-        return involves(move.from()) || move.to().equals(rookSquare);
+        return isKingOrRookSquare(move.from()) || move.to().equals(rookSquare);
     }
 
-    private boolean involves(Square square) {
+    private boolean isKingOrRookSquare(Square square) {
         return square.equals(kingSquare) || square.equals(rookSquare);
     }
 }

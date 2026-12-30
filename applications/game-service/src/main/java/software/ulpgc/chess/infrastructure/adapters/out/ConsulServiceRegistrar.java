@@ -20,9 +20,9 @@ public class ConsulServiceRegistrar {
         this.consulAddress = consulAddress;
     }
 
-    public void register(String id, String serviceName, int port) throws IOException, InterruptedException {
+    public void register(String nodeId, String serviceName, int port) throws IOException, InterruptedException {
         try (HttpClient client = HttpClient.newHttpClient()) {
-            HttpResponse<Void> response = client.send(requestWith(registrationJson(id, serviceName, port)), HttpResponse.BodyHandlers.discarding());
+            HttpResponse<Void> response = client.send(requestWith(registrationJson(nodeId, serviceName, port)), HttpResponse.BodyHandlers.discarding());
             if (response.statusCode() / 100 != 2) throw new IOException("Consul rejected the registration: HTTP " + response.statusCode());
         }
     }
@@ -35,9 +35,9 @@ public class ConsulServiceRegistrar {
                 .build();
     }
 
-    private String registrationJson(String id, String serviceName, int port) {
+    private String registrationJson(String nodeId, String serviceName, int port) {
         return new Gson().toJson(Map.of(
-                "ID", id,
+                "ID", nodeId,
                 "Name", serviceName,
                 "Address", HOST,
                 "Port", port,

@@ -138,8 +138,8 @@ class HttpChessServiceTest {
                 new Move(Square.at("e8"), Square.at("e7"), Optional.empty())
         ), history.moves());
         assertEquals(Optional.of(new Piece(Side.White, PieceType.Pawn)), history.initialBoard().pieceAt(Square.at("a7")));
-        assertEquals(Optional.of(new Piece(Side.White, PieceType.Queen)), history.played().getFirst().board().pieceAt(Square.at("a8")));
-        assertEquals(Optional.of(Square.at("e7")), history.played().getLast().board().kingOf(Side.Black));
+        assertEquals(Optional.of(new Piece(Side.White, PieceType.Queen)), history.playedMoves().getFirst().board().pieceAt(Square.at("a8")));
+        assertEquals(Optional.of(Square.at("e7")), history.playedMoves().getLast().board().kingOf(Side.Black));
     }
 
     @ParameterizedTest

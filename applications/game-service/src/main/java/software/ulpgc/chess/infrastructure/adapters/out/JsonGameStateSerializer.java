@@ -21,7 +21,7 @@ public class JsonGameStateSerializer implements GameSerializer {
     @Override
     public String serialize(Game game) {
         Position position = game.position();
-        return gson.toJson(new GameState(
+        return gson.toJson(new GameStateView(
                 game.id().value(),
                 game.participants().white().value(),
                 game.participants().black().value(),
@@ -37,7 +37,7 @@ public class JsonGameStateSerializer implements GameSerializer {
         return value.name().toUpperCase(Locale.ROOT);
     }
 
-    private record GameState(String id, String white, String black, String createdAt,
+    private record GameStateView(String id, String white, String black, String createdAt,
                              int version, String turn, String status, String position) {
     }
 }

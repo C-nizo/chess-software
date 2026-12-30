@@ -137,15 +137,15 @@ class OperationsTest {
         Match match = startedBy(alice);
         GameState moved = games.move(match, seenIn(match), move("e2", "e3")).join();
         assertEquals(moved, match.update(initialState()));
-        assertEquals(Optional.of(moved), match.latest());
+        assertEquals(Optional.of(moved), match.latestState());
     }
 
     @Test
     void rejectsMovesDecidedOnAnOlderPosition() {
         Match match = startedBy(alice);
-        GameState seen = seenIn(match);
-        games.move(match, seen, move("e2", "e3")).join();
-        assertFailure(Failure.VERSION_CONFLICT, games.move(match, seen, move("e3", "e4")));
+        GameState seenState = seenIn(match);
+        games.move(match, seenState, move("e2", "e3")).join();
+        assertFailure(Failure.VERSION_CONFLICT, games.move(match, seenState, move("e3", "e4")));
         assertEquals(List.of(move("e2", "e3")), service.moves());
     }
 
@@ -165,7 +165,7 @@ class OperationsTest {
     }
 
     private GameState seenIn(Match match) {
-        return match.latest().orElseThrow();
+        return match.latestState().orElseThrow();
     }
 
     private Move move(String from, String to) {

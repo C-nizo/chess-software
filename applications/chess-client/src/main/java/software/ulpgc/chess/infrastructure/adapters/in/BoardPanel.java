@@ -32,7 +32,7 @@ class BoardPanel extends JPanel {
     private static final Color BLACK_PIECE = new Color(0x24211F);
     private BoardView view;
 
-    BoardPanel(BoardView view, Consumer<Square> onSquare) {
+    BoardPanel(BoardView view, Consumer<Square> onSquarePressed) {
         this.view = view;
         setName("board");
         setOpaque(false);
@@ -41,7 +41,7 @@ class BoardPanel extends JPanel {
         addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent event) {
-                squareAt(event.getX(), event.getY()).ifPresent(onSquare);
+                squareAt(event.getX(), event.getY()).ifPresent(onSquarePressed);
             }
         });
     }
@@ -56,8 +56,8 @@ class BoardPanel extends JPanel {
     }
 
     Optional<Square> squareAt(int x, int y) {
-        int column = Math.floorDiv(x - left(), cell());
-        int row = Math.floorDiv(y - top(), cell());
+        int column = Math.floorDiv(x - leftMargin(), cellSize());
+        int row = Math.floorDiv(y - topMargin(), cellSize());
         if (column < 0 || column >= BOARD_SIZE || row < 0 || row >= BOARD_SIZE) return Optional.empty();
         return Optional.of(squareIn(column, row));
     }
@@ -76,10 +76,10 @@ class BoardPanel extends JPanel {
 
     private void paintSquare(Graphics2D canvas, int column, int row) {
         Square square = squareIn(column, row);
-        int x = left() + column * cell();
-        int y = top() + row * cell();
+        int x = leftMargin() + column * cellSize();
+        int y = topMargin() + row * cellSize();
         canvas.setColor(colorOf(square));
-        canvas.fillRect(x, y, cell(), cell());
+        canvas.fillRect(x, y, cellSize(), cellSize());
         paintCoordinates(canvas, square, column, row, x, y);
         view.board().pieceAt(square).ifPresent(piece -> paintPiece(canvas, piece, x, y));
         if (view.isDestination(square)) paintDestination(canvas, square, x, y);
@@ -87,30 +87,30 @@ class BoardPanel extends JPanel {
 
     private Color colorOf(Square square) {
         if (view.checkedKing().equals(Optional.of(square))) return CHECKED;
-        if (view.selected().equals(Optional.of(square))) return SELECTED;
+        if (view.selectedSquare().equals(Optional.of(square))) return SELECTED;
         if (view.isLastMove(square)) return LAST_MOVE;
         return isLight(square) ? Theme.LIGHT_SQUARE : Theme.DARK_SQUARE;
     }
 
     private void paintCoordinates(Graphics2D canvas, Square square, int column, int row, int x, int y) {
-        canvas.setFont(Theme.font(Font.BOLD, Math.max(10, cell() / 6)));
+        canvas.setFont(Theme.font(Font.BOLD, Math.max(10, cellSize() / 6)));
         canvas.setColor(isLight(square) ? Theme.DARK_SQUARE : Theme.LIGHT_SQUARE);
-        if (column == 0) canvas.drawString(square.name().substring(1), x + 4, y + canvas.getFontMetrics().getAscent());
+        if (column == 0) canvas.drawString(square.value().substring(1), x + 4, y + canvas.getFontMetrics().getAscent());
         if (row == BOARD_SIZE - 1) {
-            String file = square.name().substring(0, 1);
-            canvas.drawString(file, x + cell() - canvas.getFontMetrics().stringWidth(file) - 4, y + cell() - 4);
+            String file = square.value().substring(0, 1);
+            canvas.drawString(file, x + cellSize() - canvas.getFontMetrics().stringWidth(file) - 4, y + cellSize() - 4);
         }
     }
 
     private void paintPiece(Graphics2D canvas, Piece piece, int x, int y) {
-        Font font = new Font(Font.SERIF, Font.PLAIN, cell() * 4 / 5);
+        Font font = new Font(Font.SERIF, Font.PLAIN, cellSize() * 4 / 5);
         Shape glyph = font.createGlyphVector(canvas.getFontRenderContext(), glyphOf(piece.type())).getOutline();
         Rectangle2D bounds = glyph.getBounds2D();
         Shape centered = AffineTransform.getTranslateInstance(
-                x + cell() / 2.0 - bounds.getCenterX(),
-                y + cell() / 2.0 - bounds.getCenterY()
+                x + cellSize() / 2.0 - bounds.getCenterX(),
+                y + cellSize() / 2.0 - bounds.getCenterY()
         ).createTransformedShape(glyph);
-        canvas.setStroke(new BasicStroke(Math.max(1.5f, cell() / 28f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        canvas.setStroke(new BasicStroke(Math.max(1.5f, cellSize() / 28f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         canvas.setColor(piece.side() == Side.White ? BLACK_PIECE : WHITE_PIECE);
         canvas.draw(centered);
         canvas.setColor(piece.side() == Side.White ? WHITE_PIECE : BLACK_PIECE);
@@ -119,9 +119,9 @@ class BoardPanel extends JPanel {
 
     private void paintDestination(Graphics2D canvas, Square square, int x, int y) {
         canvas.setColor(DESTINATION);
-        int margin = view.board().pieceAt(square).isPresent() ? cell() / 14 : cell() * 3 / 8;
-        int size = cell() - 2 * margin;
-        canvas.setStroke(new BasicStroke(cell() / 14f));
+        int margin = view.board().pieceAt(square).isPresent() ? cellSize() / 14 : cellSize() * 3 / 8;
+        int size = cellSize() - 2 * margin;
+        canvas.setStroke(new BasicStroke(cellSize() / 14f));
         if (view.board().pieceAt(square).isPresent()) canvas.drawOval(x + margin, y + margin, size, size);
         else canvas.fillOval(x + margin, y + margin, size, size);
     }
@@ -142,20 +142,20 @@ class BoardPanel extends JPanel {
     }
 
     private Square squareIn(int column, int row) {
-        return view.bottom() == Side.White
+        return view.bottomSide() == Side.White
                 ? new Square(column, BOARD_SIZE - 1 - row)
                 : new Square(BOARD_SIZE - 1 - column, row);
     }
 
-    private int cell() {
+    private int cellSize() {
         return Math.max(1, Math.min(getWidth(), getHeight()) / BOARD_SIZE);
     }
 
-    private int left() {
-        return (getWidth() - BOARD_SIZE * cell()) / 2;
+    private int leftMargin() {
+        return (getWidth() - BOARD_SIZE * cellSize()) / 2;
     }
 
-    private int top() {
-        return (getHeight() - BOARD_SIZE * cell()) / 2;
+    private int topMargin() {
+        return (getHeight() - BOARD_SIZE * cellSize()) / 2;
     }
 }

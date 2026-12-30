@@ -52,8 +52,8 @@ public class SqliteRoomStore implements RoomStore {
         try (Connection connection = connect();
              PreparedStatement statement = connection.prepareStatement(SELECT)) {
             statement.setString(1, id.value());
-            ResultSet rooms = statement.executeQuery();
-            return rooms.next() ? Optional.of(roomIn(rooms, id)) : Optional.empty();
+            ResultSet result = statement.executeQuery();
+            return result.next() ? Optional.of(roomIn(result, id)) : Optional.empty();
         } catch (SQLException e) {
             throw new IllegalStateException("Room could not be loaded", e);
         }
@@ -74,11 +74,11 @@ public class SqliteRoomStore implements RoomStore {
         }
     }
 
-    private Room roomIn(ResultSet rooms, RoomId id) throws SQLException {
+    private Room roomIn(ResultSet result, RoomId id) throws SQLException {
         return new Room(
                 id,
-                new PlayerId(rooms.getString("white")),
-                Optional.ofNullable(rooms.getString("black")).map(PlayerId::new)
+                new PlayerId(result.getString("white")),
+                Optional.ofNullable(result.getString("black")).map(PlayerId::new)
         );
     }
 

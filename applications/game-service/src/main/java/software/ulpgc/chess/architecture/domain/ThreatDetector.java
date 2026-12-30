@@ -11,11 +11,11 @@ import java.util.List;
 
 public class ThreatDetector {
     private final Position position;
-    private final List<Rule> attacks;
+    private final List<Rule> attackRules;
 
     public ThreatDetector(Position position) {
         this.position = position;
-        this.attacks = List.of(
+        this.attackRules = List.of(
                 new PawnAttackRule(position),
                 new KnightMovementRule(position),
                 new BishopMovementRule(position),
@@ -38,6 +38,6 @@ public class ThreatDetector {
     }
 
     private boolean isAttack(Move move) {
-        return attacks.stream().anyMatch(rule -> rule.isLegal(move));
+        return attackRules.stream().anyMatch(rule -> rule.isLegal(move));
     }
 }

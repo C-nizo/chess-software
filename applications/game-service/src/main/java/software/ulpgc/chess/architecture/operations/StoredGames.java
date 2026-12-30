@@ -25,7 +25,7 @@ public class StoredGames {
         return store.load(id).map(deserializer::deserialize);
     }
 
-    public Game get(GameId id) {
+    public Game require(GameId id) {
         return find(id).orElseThrow(() -> new OperationException(Failure.GAME_NOT_FOUND));
     }
 

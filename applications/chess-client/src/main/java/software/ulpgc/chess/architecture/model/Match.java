@@ -38,7 +38,7 @@ public class Match {
         return side.isEmpty();
     }
 
-    public synchronized Optional<GameState> latest() {
+    public synchronized Optional<GameState> latestState() {
         return Optional.ofNullable(latestState);
     }
 
@@ -47,8 +47,8 @@ public class Match {
         return latestState;
     }
 
-    public boolean canMoveFrom(GameState seen, Square square) {
-        boolean isMyTurn = !seen.status().isFinished() && side.equals(Optional.of(seen.turn()));
-        return isMyTurn && seen.board().pieceAt(square).filter(piece -> piece.side() == seen.turn()).isPresent();
+    public boolean canMoveFrom(GameState seenState, Square square) {
+        boolean isMyTurn = !seenState.status().isFinished() && side.equals(Optional.of(seenState.turn()));
+        return isMyTurn && seenState.board().pieceAt(square).filter(piece -> piece.side() == seenState.turn()).isPresent();
     }
 }

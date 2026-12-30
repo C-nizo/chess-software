@@ -27,7 +27,7 @@ public class AddMoveOperation implements Operation {
     public Output execute(Input input) {
         PlayerId player = authentication.playerIn(input);
         MoveRequest request = MoveRequest.from(input);
-        Game game = games.get(new GameId(input.require("id")));
+        Game game = games.require(new GameId(input.require("id")));
         checkCanMove(game, colorOf(player, game), request.expectedVersion());
         add(request.move(), game);
         return Output.ok(serializer.serialize(game));

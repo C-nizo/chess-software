@@ -20,7 +20,7 @@ class MatchPanel extends JPanel {
     private final MatchSidebar sidebar;
     private final ReplayControls controls = new ReplayControls(this::showReplay);
     private final Timer polling;
-    private Optional<GameState> shown = Optional.empty();
+    private Optional<GameState> shownState = Optional.empty();
     private Optional<Square> selected = Optional.empty();
     private List<Destination> destinations = List.of();
     private Optional<GameHistory> history = Optional.empty();
@@ -29,7 +29,7 @@ class MatchPanel extends JPanel {
     private boolean hasNames = false;
     private boolean isOpen = true;
     private boolean isMoving = false;
-    private boolean isDisconnected = false;
+    private boolean hasRefreshFailed = false;
 
     MatchPanel(Match match, GameInteraction games, PromotionChooser promotions, int refreshMillis,
                Runnable onLeave, Runnable onSessionLost) {
@@ -73,8 +73,8 @@ class MatchPanel extends JPanel {
 
     private void refreshed(Optional<GameState> state) {
         if (!isOpen) return;
-        if (isDisconnected) sidebar.showNotice("");
-        isDisconnected = false;
+        if (hasRefreshFailed) sidebar.showNotice("");
+        hasRefreshFailed = false;
         state.ifPresent(this::show);
         polling.restart();
     }
@@ -85,23 +85,23 @@ class MatchPanel extends JPanel {
             onSessionLost.run();
             return;
         }
-        isDisconnected = true;
+        hasRefreshFailed = true;
         sidebar.showNotice(FailureText.of(failure) + " Reintentando…");
         polling.restart();
     }
 
     private void show(GameState state) {
-        if (shown.isEmpty() || shown.get().version() < state.version()) display(state);
+        if (shownState.isEmpty() || shownState.get().version() < state.version()) display(state);
         loadDetails(state);
     }
 
     private void loadDetails(GameState state) {
         if (!hasNames) UiTask.run(games.namesIn(state), this::showNames, failure -> {});
-        if (knownMoves() < state.version()) UiTask.run(games.historyOf(match), this::showHistory, failure -> {});
+        if (knownMoveCount() < state.version()) UiTask.run(games.historyOf(match), this::showHistory, failure -> {});
     }
 
     private void display(GameState state) {
-        shown = Optional.of(state);
+        shownState = Optional.of(state);
         clearSelection();
         sidebar.showStatus(StatusText.of(match, state, names));
         paintBoard();
@@ -112,11 +112,11 @@ class MatchPanel extends JPanel {
         this.names = names;
         hasNames = true;
         sidebar.showNames(names);
-        shown.ifPresent(state -> sidebar.showStatus(StatusText.of(match, state, names)));
+        shownState.ifPresent(state -> sidebar.showStatus(StatusText.of(match, state, names)));
     }
 
     private void showHistory(GameHistory received) {
-        if (received.size() <= knownMoves()) return;
+        if (received.size() <= knownMoveCount()) return;
         history = Optional.of(received);
         sidebar.showMoves(received.moves());
         paintBoard();
@@ -124,12 +124,12 @@ class MatchPanel extends JPanel {
     }
 
     private void startReplay() {
-        if (shown.filter(this::isReadyToReplay).isEmpty()) return;
+        if (shownState.filter(this::isReadyToReplay).isEmpty()) return;
         history.map(Replay::atTheEndOf).ifPresent(controls::show);
     }
 
     private boolean isReadyToReplay(GameState state) {
-        return state.status().isFinished() && knownMoves() == state.version();
+        return state.status().isFinished() && knownMoveCount() == state.version();
     }
 
     private void showReplay(Replay replay) {
@@ -138,7 +138,7 @@ class MatchPanel extends JPanel {
         paintBoard();
     }
 
-    private int knownMoves() {
+    private int knownMoveCount() {
         return history.map(GameHistory::size).orElse(0);
     }
 
@@ -148,7 +148,7 @@ class MatchPanel extends JPanel {
 
     private void select(Square square) {
         clearSelection();
-        if (shown.filter(state -> match.canMoveFrom(state, square)).isPresent()) {
+        if (shownState.filter(state -> match.canMoveFrom(state, square)).isPresent()) {
             selected = Optional.of(square);
             UiTask.run(games.destinationsFrom(match, square), found -> showDestinations(square, found), this::actionFailed);
         }
@@ -163,21 +163,21 @@ class MatchPanel extends JPanel {
     }
 
     private void moveTo(Destination destination) {
-        GameState seen = shown.orElseThrow();
+        GameState seenState = shownState.orElseThrow();
         Square from = selected.orElseThrow();
         if (destination.promotions().isEmpty()) {
-            move(seen, new Move(from, destination.to(), Optional.empty()));
+            move(seenState, new Move(from, destination.to(), Optional.empty()));
             return;
         }
         promotions.choose(destination.promotions())
-                .ifPresent(piece -> move(seen, new Move(from, destination.to(), Optional.of(piece))));
+                .ifPresent(piece -> move(seenState, new Move(from, destination.to(), Optional.of(piece))));
     }
 
-    private void move(GameState seen, Move move) {
+    private void move(GameState seenState, Move move) {
         isMoving = true;
         clearSelection();
         paintBoard();
-        UiTask.run(games.move(match, seen, move), this::moved, this::moveFailed);
+        UiTask.run(games.move(match, seenState, move), this::moved, this::moveFailed);
     }
 
     private void moved(GameState state) {
@@ -202,7 +202,7 @@ class MatchPanel extends JPanel {
     }
 
     private void paintBoard() {
-        shown.map(state -> replay.map(step -> replayView(state, step)).orElseGet(() -> liveView(state)))
+        shownState.map(state -> replay.map(currentReplay -> replayView(state, currentReplay)).orElseGet(() -> liveView(state)))
                 .ifPresent(board::show);
     }
 

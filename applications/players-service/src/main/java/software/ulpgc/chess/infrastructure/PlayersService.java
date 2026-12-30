@@ -8,7 +8,7 @@ import software.ulpgc.chess.architecture.ports.out.PasswordHasher;
 import software.ulpgc.chess.architecture.ports.out.PlayerStore;
 import software.ulpgc.chess.architecture.ports.out.SessionStore;
 import software.ulpgc.chess.architecture.ports.out.UserStore;
-import software.ulpgc.chess.infrastructure.adapters.in.FailureEndPoint;
+import software.ulpgc.chess.infrastructure.adapters.in.FailureHandler;
 import software.ulpgc.chess.infrastructure.adapters.in.OperationEndPoint;
 import software.ulpgc.chess.infrastructure.adapters.out.JsonAccountSerializer;
 
@@ -32,7 +32,7 @@ public class PlayersService {
             config.routes.before(context -> context.header("X-Node", nodeId));
             config.routes.get("/health", context -> context.result("OK"));
             addOperations(config.routes);
-            addFailures(config.routes, new FailureEndPoint());
+            addFailures(config.routes, new FailureHandler());
         });
     }
 
@@ -54,7 +54,7 @@ public class PlayersService {
                 new RetrievePlayerOperation(players, serializer))::execute);
     }
 
-    private void addFailures(RoutesConfig routes, FailureEndPoint failures) {
+    private void addFailures(RoutesConfig routes, FailureHandler failures) {
         routes.exception(OperationException.class, failures::handle);
         routes.exception(Exception.class, failures::handleUnexpected);
     }

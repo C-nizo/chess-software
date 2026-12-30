@@ -227,7 +227,7 @@ El ejemplo es `game-service`; los otros dos siguen el mismo esquema. Las flechas
 ```mermaid
 flowchart LR
     subgraph adaptersIn["infrastructure.adapters.in"]
-        endpoint["OperationEndPoint<br/>JavalinContextInput<br/>FailureEndPoint"]
+        endpoint["OperationEndPoint<br/>JavalinContextInput<br/>FailureHandler"]
     end
     subgraph core["architecture"]
         portIn(["ports.in<br/>Operation"])
@@ -270,7 +270,7 @@ flowchart LR
         clientPortOut(["ports.out<br/>ChessService"])
     end
     subgraph clientOut["infrastructure.adapters.out"]
-        clientHttp["HttpChessService<br/>JsonHttpClient<br/>FenBoardReader"]
+        clientHttp["HttpChessService<br/>JsonHttpClient<br/>FenBoardDeserializer"]
     end
     subgraph clientTest["Sólo en pruebas"]
         fake["FakeChessService"]

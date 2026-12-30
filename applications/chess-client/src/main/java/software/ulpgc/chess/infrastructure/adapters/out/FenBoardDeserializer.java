@@ -9,8 +9,8 @@ import software.ulpgc.chess.architecture.model.Square;
 import java.util.HashMap;
 import java.util.Map;
 
-class FenBoardReader {
-    Board read(String fen) {
+class FenBoardDeserializer {
+    Board deserialize(String fen) {
         Map<Square, Piece> pieces = new HashMap<>();
         String[] ranks = fen.split(" ")[0].split("/");
         for (int i = 0; i < ranks.length; i++) addRank(ranks[i], Square.BOARD_SIZE - 1 - i, pieces);

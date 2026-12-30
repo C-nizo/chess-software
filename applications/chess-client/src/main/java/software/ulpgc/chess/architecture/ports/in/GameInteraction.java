@@ -9,7 +9,7 @@ import java.util.concurrent.CompletableFuture;
 public interface GameInteraction {
     CompletableFuture<Optional<GameState>> refresh(Match match);
     CompletableFuture<List<Destination>> destinationsFrom(Match match, Square square);
-    CompletableFuture<GameState> move(Match match, GameState seen, Move move);
+    CompletableFuture<GameState> move(Match match, GameState seenState, Move move);
     CompletableFuture<GameHistory> historyOf(Match match);
     CompletableFuture<PlayerNames> namesIn(GameState state);
 }

@@ -55,7 +55,7 @@ public class CreateGameOperation implements Operation {
 
     private Output create(GameId id, Participants participants) {
         Game game = factory.create(id, participants, clock.instant());
-        return games.save(game) ? Output.created(serializer.serialize(game)) : found(games.get(id));
+        return games.save(game) ? Output.created(serializer.serialize(game)) : found(games.require(id));
     }
 
     private Output found(Game game) {

@@ -27,13 +27,13 @@ public class OpenSessionOperation implements Operation {
     public Output execute(Input input) {
         Session session = Session.openedBy(userWith(Credentials.from(input, Failure.INVALID_CREDENTIALS)));
         sessions.open(session);
-        return Output.created(serializer.serializeOpened(session));
+        return Output.created(serializer.serializeOpenedSession(session));
     }
 
     private User userWith(Credentials credentials) {
         return users.find(credentials.alias())
                 .filter(User::isActive)
-                .filter(user -> hasher.matches(credentials.password(), user.password()))
+                .filter(user -> hasher.matches(credentials.password(), user.passwordHash()))
                 .orElseThrow(() -> new OperationException(Failure.INVALID_CREDENTIALS));
     }
 }

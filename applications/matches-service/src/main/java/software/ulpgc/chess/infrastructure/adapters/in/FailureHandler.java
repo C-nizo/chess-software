@@ -7,8 +7,8 @@ import software.ulpgc.chess.architecture.OperationException;
 
 import java.util.Map;
 
-public class FailureEndPoint {
-    private static final System.Logger LOGGER = System.getLogger(FailureEndPoint.class.getName());
+public class FailureHandler {
+    private static final System.Logger LOGGER = System.getLogger(FailureHandler.class.getName());
     private final Gson gson = new Gson();
 
     public void handle(OperationException exception, Context context) {

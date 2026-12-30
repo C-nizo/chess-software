@@ -15,12 +15,12 @@ public class JsonAccountSerializer implements AccountSerializer {
     }
 
     @Override
-    public String serializeOpened(Session session) {
+    public String serializeOpenedSession(Session session) {
         return gson.toJson(new OpenedSession(session.token().value(), session.user().value(), session.player().value()));
     }
 
     @Override
-    public String serializeActive(Session session) {
+    public String serializeActiveSession(Session session) {
         return gson.toJson(new ActiveSession(session.user().value(), session.player().value()));
     }
 

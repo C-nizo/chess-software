@@ -66,7 +66,7 @@ public class HttpChessService implements ChessService {
 
     @Override
     public CompletableFuture<List<Destination>> findDestinations(Session session, RoomCode code, Square from) {
-        String path = GAMES + code.value() + "/legal-moves?from=" + from.name();
+        String path = GAMES + code.value() + "/legal-moves?from=" + from.value();
         return client.send("GET", path, session.token(), DestinationsResponse.class).thenApply(DestinationsResponse::toDestinations);
     }
 
@@ -101,7 +101,7 @@ public class HttpChessService implements ChessService {
     private record GameResponse(String white, String black, int version, String turn, String status, String position) {
         GameState toState() {
             return new GameState(new PlayerId(white), new PlayerId(black), version,
-                    turn.equals("WHITE") ? Side.White : Side.Black, statusOf(status), new FenBoardReader().read(position));
+                    turn.equals("WHITE") ? Side.White : Side.Black, statusOf(status), new FenBoardDeserializer().deserialize(position));
         }
 
         private static GameStatus statusOf(String status) {
@@ -129,19 +129,19 @@ public class HttpChessService implements ChessService {
     private record MoveRequest(String from, String to, String promotion, int expectedVersion) {
         static MoveRequest of(Move move, int expectedVersion) {
             String promotion = move.promotion().map(PieceType::symbol).map(String::valueOf).orElse(null);
-            return new MoveRequest(move.from().name(), move.to().name(), promotion, expectedVersion);
+            return new MoveRequest(move.from().value(), move.to().value(), promotion, expectedVersion);
         }
     }
 
     private record HistoryResponse(String initialPosition, List<HistoryEntry> moves) {
         GameHistory toHistory() {
-            return new GameHistory(new FenBoardReader().read(initialPosition), moves.stream().map(HistoryEntry::toPlayedMove).toList());
+            return new GameHistory(new FenBoardDeserializer().deserialize(initialPosition), moves.stream().map(HistoryEntry::toPlayedMove).toList());
         }
     }
 
     private record HistoryEntry(String move, String position) {
         PlayedMove toPlayedMove() {
-            return new PlayedMove(toMove(), new FenBoardReader().read(position));
+            return new PlayedMove(toMove(), new FenBoardDeserializer().deserialize(position));
         }
 
         private Move toMove() {

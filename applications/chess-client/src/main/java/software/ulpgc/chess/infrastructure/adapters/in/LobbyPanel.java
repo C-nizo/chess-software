@@ -23,24 +23,24 @@ class LobbyPanel extends JPanel {
     private static final int WIDTH = 400;
     private final JTextField code = Theme.field(new JTextField(16), "code");
     private final FlatButton create = FlatButton.primary("Crear sala", "create");
-    private final FlatButton join = FlatButton.primary("Entrar o continuar", "join");
+    private final FlatButton enter = FlatButton.primary("Entrar o continuar", "enter");
     private final FlatButton watch = FlatButton.secondary("Observar", "watch");
     private final FlatButton leave = FlatButton.secondary("Cerrar sesión", "leave");
     private final WrappingText message = new WrappingText("lobby-message", WIDTH, Font.PLAIN, 14, Theme.ERROR);
-    private final Consumer<Match> onMatch;
+    private final Consumer<Match> onMatchOpened;
     private final Runnable onSessionLost;
 
-    LobbyPanel(Session session, RoomInteraction rooms, Consumer<Match> onMatch, Runnable onLeave, Runnable onSessionLost) {
-        this.onMatch = onMatch;
+    LobbyPanel(Session session, RoomInteraction rooms, Consumer<Match> onMatchOpened, Runnable onLeave, Runnable onSessionLost) {
+        this.onMatchOpened = onMatchOpened;
         this.onSessionLost = onSessionLost;
         setLayout(new BorderLayout());
         setBackground(Theme.BACKGROUND);
         add(header(session), BorderLayout.NORTH);
         add(content(), BorderLayout.CENTER);
         create.addActionListener(event -> open(rooms.create(session)));
-        join.addActionListener(event -> open(rooms.enter(session, code.getText())));
+        enter.addActionListener(event -> open(rooms.enter(session, code.getText())));
         watch.addActionListener(event -> open(rooms.watch(session, code.getText())));
-        code.addActionListener(event -> join.doClick());
+        code.addActionListener(event -> enter.doClick());
         leave.addActionListener(event -> onLeave.run());
     }
 
@@ -73,7 +73,7 @@ class LobbyPanel extends JPanel {
         section.add(label);
         section.add(code);
         section.add(Box.createVerticalStrut(14));
-        section.add(row(join, watch));
+        section.add(row(enter, watch));
         return section;
     }
 
@@ -108,7 +108,7 @@ class LobbyPanel extends JPanel {
 
     private void opened(Match match) {
         setBusy(false);
-        onMatch.accept(match);
+        onMatchOpened.accept(match);
     }
 
     private void failed(Failure failure) {
@@ -118,6 +118,6 @@ class LobbyPanel extends JPanel {
     }
 
     private void setBusy(boolean busy) {
-        List.of(create, join, watch, leave).forEach(button -> button.setEnabled(!busy));
+        List.of(create, enter, watch, leave).forEach(button -> button.setEnabled(!busy));
     }
 }

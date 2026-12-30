@@ -19,9 +19,9 @@ import java.util.stream.Stream;
 class MoveTable extends JTable {
     private static final int NUMBER_WIDTH = 50;
     private static final int ROW_HEIGHT = 26;
-    private int moves = 0;
+    private int moveCount = 0;
 
-    MoveTable(IntConsumer onStep) {
+    MoveTable(IntConsumer onStepSelected) {
         super(new DefaultTableModel(0, 3));
         setName("moves");
         setFont(new Font(Font.MONOSPACED, Font.PLAIN, 15));
@@ -40,17 +40,17 @@ class MoveTable extends JTable {
         addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent event) {
-                stepAt(rowAtPoint(event.getPoint()), columnAtPoint(event.getPoint())).forEach(onStep);
+                stepAt(rowAtPoint(event.getPoint()), columnAtPoint(event.getPoint())).forEach(onStepSelected);
             }
         });
     }
 
     void showMoves(List<Move> played) {
-        moves = played.size();
+        moveCount = played.size();
         DefaultTableModel rows = (DefaultTableModel) getModel();
         rows.setRowCount(0);
-        for (int i = 0; i < moves; i += 2) {
-            String reply = i + 1 < moves ? textOf(played.get(i + 1)) : "";
+        for (int i = 0; i < moveCount; i += 2) {
+            String reply = i + 1 < moveCount ? textOf(played.get(i + 1)) : "";
             rows.addRow(new Object[]{"%3d.".formatted(i / 2 + 1), textOf(played.get(i)), reply});
         }
         scrollToRow(rows.getRowCount() - 1);
@@ -69,7 +69,7 @@ class MoveTable extends JTable {
     }
 
     private IntStream stepAt(int row, int column) {
-        return IntStream.of(row * 2 + column).filter(step -> row >= 0 && column > 0 && step <= moves);
+        return IntStream.of(row * 2 + column).filter(step -> row >= 0 && column > 0 && step <= moveCount);
     }
 
     private void scrollToRow(int row) {
@@ -82,7 +82,7 @@ class MoveTable extends JTable {
     }
 
     private String textOf(Move move) {
-        return move.from().name() + "-" + move.to().name() + move.promotion().map(this::promotionText).orElse("");
+        return move.from().value() + "-" + move.to().value() + move.promotion().map(this::promotionText).orElse("");
     }
 
     private String promotionText(PieceType type) {
