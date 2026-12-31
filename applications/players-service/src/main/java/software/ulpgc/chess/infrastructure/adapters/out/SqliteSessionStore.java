@@ -35,8 +35,8 @@ public class SqliteSessionStore implements SessionStore {
         try (Connection connection = database.connect();
              PreparedStatement statement = connection.prepareStatement(SELECT_ACTIVE)) {
             statement.setString(1, token.value());
-            ResultSet users = statement.executeQuery();
-            return users.next() ? Optional.of(sessionIn(users, token)) : Optional.empty();
+            ResultSet result = statement.executeQuery();
+            return result.next() ? Optional.of(sessionIn(result, token)) : Optional.empty();
         } catch (SQLException e) {
             throw new IllegalStateException("Session could not be loaded", e);
         }
@@ -57,7 +57,7 @@ public class SqliteSessionStore implements SessionStore {
         }
     }
 
-    private Session sessionIn(ResultSet users, SessionToken token) throws SQLException {
-        return new Session(token, new UserId(users.getString("id")), new PlayerId(users.getString("player_id")));
+    private Session sessionIn(ResultSet result, SessionToken token) throws SQLException {
+        return new Session(token, new UserId(result.getString("id")), new PlayerId(result.getString("player_id")));
     }
 }

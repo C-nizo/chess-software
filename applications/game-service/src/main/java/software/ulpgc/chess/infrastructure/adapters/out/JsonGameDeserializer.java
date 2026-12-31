@@ -24,13 +24,13 @@ public class JsonGameDeserializer implements GameDeserializer {
 
     @Override
     public Game deserialize(String value) {
-        StoredGame game = gson.fromJson(value, StoredGame.class);
+        StoredGame storedGame = gson.fromJson(value, StoredGame.class);
         return factory.restore(
-                new GameId(game.id()),
-                new Participants(new PlayerId(game.white()), new PlayerId(game.black())),
-                Instant.parse(game.createdAt()),
-                positions.deserialize(game.initialPosition()),
-                game.moves().stream().map(notation::parse).toList()
+                new GameId(storedGame.id()),
+                new Participants(new PlayerId(storedGame.white()), new PlayerId(storedGame.black())),
+                Instant.parse(storedGame.createdAt()),
+                positions.deserialize(storedGame.initialPosition()),
+                storedGame.moves().stream().map(notation::parse).toList()
         );
     }
 }

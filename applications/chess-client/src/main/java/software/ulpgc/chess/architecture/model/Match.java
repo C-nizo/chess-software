@@ -6,7 +6,7 @@ public class Match {
     private final Session session;
     private final RoomCode code;
     private final Optional<Side> side;
-    private GameState latest;
+    private GameState latestState;
 
     private Match(Session session, RoomCode code, Optional<Side> side) {
         this.session = session;
@@ -38,17 +38,17 @@ public class Match {
         return side.isEmpty();
     }
 
-    public synchronized Optional<GameState> latest() {
-        return Optional.ofNullable(latest);
+    public synchronized Optional<GameState> latestState() {
+        return Optional.ofNullable(latestState);
     }
 
     public synchronized GameState update(GameState received) {
-        if (latest == null || received.version() >= latest.version()) latest = received;
-        return latest;
+        if (latestState == null || received.version() >= latestState.version()) latestState = received;
+        return latestState;
     }
 
-    public boolean canMoveFrom(GameState seen, Square square) {
-        boolean isMyTurn = !seen.status().isFinished() && side.equals(Optional.of(seen.turn()));
-        return isMyTurn && seen.board().pieceAt(square).filter(piece -> piece.side() == seen.turn()).isPresent();
+    public boolean canMoveFrom(GameState seenState, Square square) {
+        boolean isMyTurn = !seenState.status().isFinished() && side.equals(Optional.of(seenState.turn()));
+        return isMyTurn && seenState.board().pieceAt(square).filter(piece -> piece.side() == seenState.turn()).isPresent();
     }
 }

@@ -24,8 +24,8 @@ public class SqlitePlayerStore implements PlayerStore {
         try (Connection connection = database.connect();
              PreparedStatement statement = connection.prepareStatement(SELECT)) {
             statement.setString(1, id.value());
-            ResultSet players = statement.executeQuery();
-            return players.next() ? Optional.of(new Player(id, new Alias(players.getString("alias")))) : Optional.empty();
+            ResultSet result = statement.executeQuery();
+            return result.next() ? Optional.of(new Player(id, new Alias(result.getString("alias")))) : Optional.empty();
         } catch (SQLException e) {
             throw new IllegalStateException("Player could not be loaded", e);
         }

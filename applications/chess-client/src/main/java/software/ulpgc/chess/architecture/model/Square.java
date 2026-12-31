@@ -12,7 +12,7 @@ public record Square(int file, int rank) {
         return new Square(name.charAt(0) - 'a', name.charAt(1) - '1');
     }
 
-    public String name() {
+    public String value() {
         return "" + (char) ('a' + file) + (char) ('1' + rank);
     }
 }

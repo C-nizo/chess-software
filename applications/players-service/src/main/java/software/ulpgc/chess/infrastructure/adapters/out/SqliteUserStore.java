@@ -47,8 +47,8 @@ public class SqliteUserStore implements UserStore {
         try (Connection connection = database.connect();
              PreparedStatement statement = connection.prepareStatement(SELECT)) {
             statement.setString(1, alias.value());
-            ResultSet users = statement.executeQuery();
-            return users.next() ? Optional.of(userIn(users)) : Optional.empty();
+            ResultSet result = statement.executeQuery();
+            return result.next() ? Optional.of(userIn(result)) : Optional.empty();
         } catch (SQLException e) {
             throw new IllegalStateException("User could not be loaded", e);
         }
@@ -77,18 +77,18 @@ public class SqliteUserStore implements UserStore {
         try (PreparedStatement statement = connection.prepareStatement(INSERT_USER)) {
             statement.setString(1, user.id().value());
             statement.setString(2, user.player().value());
-            statement.setString(3, user.password().value());
+            statement.setString(3, user.passwordHash().value());
             statement.setBoolean(4, user.isActive());
             statement.executeUpdate();
         }
     }
 
-    private User userIn(ResultSet users) throws SQLException {
+    private User userIn(ResultSet result) throws SQLException {
         return new User(
-                new UserId(users.getString("id")),
-                new PlayerId(users.getString("player_id")),
-                new PasswordHash(users.getString("password_hash")),
-                users.getBoolean("active")
+                new UserId(result.getString("id")),
+                new PlayerId(result.getString("player_id")),
+                new PasswordHash(result.getString("password_hash")),
+                result.getBoolean("active")
         );
     }
 }

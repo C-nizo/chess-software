@@ -11,7 +11,7 @@ class FailureText {
             case INVALID_REQUEST -> "Revisa los datos: el alias necesita de 3 a 20 letras sin tilde, números o guiones, y la contraseña de 8 a 128 caracteres.";
             case INVALID_CREDENTIALS -> "El alias o la contraseña no son correctos.";
             case INVALID_SESSION -> "Tu sesión ya no es válida. Vuelve a entrar.";
-            case INVALID_CODE -> "Escribe un código de sala con letras y números.";
+            case INVALID_CODE -> "El código de sala tiene ocho letras y números, sin 0, O, 1 ni I.";
             case ALIAS_TAKEN -> "Ese alias ya está en uso. Elige otro.";
             case ROOM_NOT_FOUND -> "No existe ninguna sala con ese código.";
             case ROOM_NOT_READY -> "Todavía falta el segundo jugador.";

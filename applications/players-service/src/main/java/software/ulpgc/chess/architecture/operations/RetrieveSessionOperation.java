@@ -14,6 +14,6 @@ public class RetrieveSessionOperation implements Operation {
 
     @Override
     public Output execute(Input input) {
-        return Output.ok(serializer.serializeActive(authentication.sessionIn(input)));
+        return Output.ok(serializer.serializeActiveSession(authentication.sessionIn(input)));
     }
 }

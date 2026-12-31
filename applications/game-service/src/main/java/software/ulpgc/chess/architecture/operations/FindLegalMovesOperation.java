@@ -24,7 +24,7 @@ public class FindLegalMovesOperation implements Operation {
     public Output execute(Input input) {
         authentication.playerIn(input);
         Square from = squareIn(input);
-        Game game = games.get(new GameId(input.require("id")));
+        Game game = games.require(new GameId(input.require("id")));
         return Output.ok(serializer.serialize(game, new LegalMoves(game.position()).from(from)));
     }
 

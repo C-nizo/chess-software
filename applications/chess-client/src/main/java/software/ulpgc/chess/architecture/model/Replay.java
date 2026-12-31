@@ -48,6 +48,6 @@ public record Replay(GameHistory history, int step) {
     }
 
     private PlayedMove current() {
-        return history.played().get(step - 1);
+        return history.playedMoves().get(step - 1);
     }
 }

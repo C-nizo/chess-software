@@ -19,7 +19,7 @@ public class GameOperation implements GameInteraction {
 
     @Override
     public CompletableFuture<Optional<GameState>> refresh(Match match) {
-        return received(match).thenApply(state -> state.map(match::update));
+        return requestState(match).thenApply(state -> state.map(match::update));
     }
 
     @Override
@@ -28,8 +28,8 @@ public class GameOperation implements GameInteraction {
     }
 
     @Override
-    public CompletableFuture<GameState> move(Match match, GameState seen, Move move) {
-        return service.move(match.session(), match.code(), move, seen.version()).thenApply(match::update);
+    public CompletableFuture<GameState> move(Match match, GameState seenState, Move move) {
+        return service.move(match.session(), match.code(), move, seenState.version()).thenApply(match::update);
     }
 
     @Override
@@ -42,17 +42,17 @@ public class GameOperation implements GameInteraction {
         return service.aliasOf(state.white()).thenCombine(service.aliasOf(state.black()), PlayerNames::new);
     }
 
-    private CompletableFuture<Optional<GameState>> received(Match match) {
-        if (match.isWatching()) return findStarted(match);
-        return match.latest().isPresent() ? find(match) : startWhenReady(match);
+    private CompletableFuture<Optional<GameState>> requestState(Match match) {
+        if (match.isWatching()) return findGameIfStarted(match);
+        return match.latestState().isPresent() ? findGame(match) : startWhenReady(match);
     }
 
-    private CompletableFuture<Optional<GameState>> find(Match match) {
+    private CompletableFuture<Optional<GameState>> findGame(Match match) {
         return service.findGame(match.session(), match.code()).thenApply(Optional::of);
     }
 
-    private CompletableFuture<Optional<GameState>> findStarted(Match match) {
-        return find(match).exceptionallyCompose(error -> ServiceException.failureOf(error) == Failure.GAME_NOT_FOUND
+    private CompletableFuture<Optional<GameState>> findGameIfStarted(Match match) {
+        return findGame(match).exceptionallyCompose(error -> ServiceException.failureOf(error) == Failure.GAME_NOT_FOUND
                 ? CompletableFuture.completedFuture(Optional.empty())
                 : CompletableFuture.failedFuture(error));
     }

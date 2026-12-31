@@ -24,10 +24,10 @@ class MatchSidebar extends JPanel {
     private final WrappingText notice = new WrappingText("notice", WIDTH, Font.PLAIN, 14, Theme.ERROR);
     private final JLabel white = Theme.label("Blancas: —", Font.PLAIN, 15, Theme.TEXT);
     private final JLabel black = Theme.label("Negras: —", Font.PLAIN, 15, Theme.TEXT);
-    private final MoveTable moves;
+    private final MoveTable moveTable;
 
     MatchSidebar(Match match, ReplayControls controls, Runnable onLeave) {
-        this.moves = new MoveTable(controls::jumpTo);
+        this.moveTable = new MoveTable(controls::jumpTo);
         setLayout(new BorderLayout(0, 16));
         Theme.card(this);
         setPreferredSize(new Dimension(WIDTH + 58, 0));
@@ -54,12 +54,12 @@ class MatchSidebar extends JPanel {
     }
 
     void showMoves(List<Move> played) {
-        moves.showMoves(played);
+        moveTable.showMoves(played);
     }
 
     void highlightMove(int step) {
         validate();
-        moves.highlight(step);
+        moveTable.highlight(step);
     }
 
     private JPanel summary(Match match) {
@@ -95,7 +95,7 @@ class MatchSidebar extends JPanel {
     }
 
     private JPanel history(ReplayControls controls) {
-        JScrollPane scroll = new JScrollPane(moves);
+        JScrollPane scroll = new JScrollPane(moveTable);
         scroll.setBorder(BorderFactory.createLineBorder(Theme.LINE));
         JPanel panel = Theme.transparent(new JPanel(new BorderLayout(0, 6)));
         panel.add(Theme.label("Movimientos", Font.BOLD, 14, Theme.TEXT), BorderLayout.NORTH);

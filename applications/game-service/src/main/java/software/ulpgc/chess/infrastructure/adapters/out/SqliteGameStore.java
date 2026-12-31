@@ -47,18 +47,18 @@ public class SqliteGameStore implements GameStore {
         try (Connection connection = connect();
              PreparedStatement statement = connection.prepareStatement(SELECT)) {
             statement.setString(1, id.value());
-            ResultSet games = statement.executeQuery();
-            return games.next() ? Optional.of(games.getString("game")) : Optional.empty();
+            ResultSet result = statement.executeQuery();
+            return result.next() ? Optional.of(result.getString("game")) : Optional.empty();
         } catch (SQLException e) {
             throw new IllegalStateException("Game could not be loaded", e);
         }
     }
 
     @Override
-    public boolean save(GameId id, String game, int version) {
+    public boolean save(GameId id, String serializedGame, int version) {
         try (Connection connection = connect();
              PreparedStatement statement = connection.prepareStatement(version == 0 ? INSERT : UPDATE)) {
-            statement.setString(1, game);
+            statement.setString(1, serializedGame);
             statement.setInt(2, version);
             statement.setString(3, id.value());
             if (version > 0) statement.setInt(4, version - 1);

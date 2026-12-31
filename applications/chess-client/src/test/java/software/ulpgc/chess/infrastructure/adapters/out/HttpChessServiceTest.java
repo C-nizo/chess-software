@@ -36,6 +36,7 @@ class HttpChessServiceTest {
     private String request;
     private String requestBody;
     private String authorization;
+    private String contentType;
 
     @BeforeEach
     void startServer() throws IOException {
@@ -44,6 +45,7 @@ class HttpChessServiceTest {
             request = exchange.getRequestMethod() + " " + exchange.getRequestURI();
             requestBody = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             authorization = exchange.getRequestHeaders().getFirst("Authorization");
+            contentType = exchange.getRequestHeaders().getFirst("Content-Type");
             byte[] body = response.getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(status, body.length == 0 ? -1 : body.length);
             exchange.getResponseBody().write(body);
@@ -82,10 +84,10 @@ class HttpChessServiceTest {
 
     @Test
     void readsRooms() {
-        response = "{\"id\":\"K7M2QX4B\",\"status\":\"WAITING\",\"white\":\"p1\"}";
+        response = "{\"id\":\"K7M2QX4B\",\"white\":\"p1\"}";
         assertEquals(new Room(code, new PlayerId("p1"), Optional.empty()), service.createRoom(session).join());
         assertRequest("POST /api/matches/rooms", "");
-        response = "{\"id\":\"K7M2QX4B\",\"status\":\"READY\",\"white\":\"p1\",\"black\":\"p2\"}";
+        response = "{\"id\":\"K7M2QX4B\",\"white\":\"p1\",\"black\":\"p2\"}";
         assertTrue(service.joinRoom(session, code).join().isReady());
         assertRequest("POST /api/matches/rooms/K7M2QX4B/join", "");
         assertTrue(service.findRoom(session, code).join().isReady());
@@ -136,8 +138,8 @@ class HttpChessServiceTest {
                 new Move(Square.at("e8"), Square.at("e7"), Optional.empty())
         ), history.moves());
         assertEquals(Optional.of(new Piece(Side.White, PieceType.Pawn)), history.initialBoard().pieceAt(Square.at("a7")));
-        assertEquals(Optional.of(new Piece(Side.White, PieceType.Queen)), history.played().getFirst().board().pieceAt(Square.at("a8")));
-        assertEquals(Optional.of(Square.at("e7")), history.played().getLast().board().kingOf(Side.Black));
+        assertEquals(Optional.of(new Piece(Side.White, PieceType.Queen)), history.playedMoves().getFirst().board().pieceAt(Square.at("a8")));
+        assertEquals(Optional.of(Square.at("e7")), history.playedMoves().getLast().board().kingOf(Side.Black));
     }
 
     @ParameterizedTest
@@ -171,6 +173,7 @@ class HttpChessServiceTest {
     private void assertRequest(String request, String body) {
         assertEquals(request, this.request);
         assertEquals(body, requestBody);
+        assertEquals(body.isEmpty() ? null : "application/json", contentType);
     }
 
     private void assertFailure(Failure failure, CompletableFuture<?> result) {

@@ -2,16 +2,16 @@ package software.ulpgc.chess.architecture.model;
 
 import java.util.List;
 
-public record GameHistory(Board initialBoard, List<PlayedMove> played) {
+public record GameHistory(Board initialBoard, List<PlayedMove> playedMoves) {
     public GameHistory {
-        played = List.copyOf(played);
+        playedMoves = List.copyOf(playedMoves);
     }
 
     public int size() {
-        return played.size();
+        return playedMoves.size();
     }
 
     public List<Move> moves() {
-        return played.stream().map(PlayedMove::move).toList();
+        return playedMoves.stream().map(PlayedMove::move).toList();
     }
 }

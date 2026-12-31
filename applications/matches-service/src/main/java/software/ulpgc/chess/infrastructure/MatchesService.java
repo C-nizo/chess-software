@@ -9,7 +9,7 @@ import software.ulpgc.chess.architecture.operations.JoinRoomOperation;
 import software.ulpgc.chess.architecture.operations.RetrieveRoomOperation;
 import software.ulpgc.chess.architecture.ports.out.PlayersService;
 import software.ulpgc.chess.architecture.ports.out.RoomStore;
-import software.ulpgc.chess.infrastructure.adapters.in.FailureEndPoint;
+import software.ulpgc.chess.infrastructure.adapters.in.FailureHandler;
 import software.ulpgc.chess.infrastructure.adapters.in.OperationEndPoint;
 import software.ulpgc.chess.infrastructure.adapters.out.JsonRoomSerializer;
 
@@ -29,7 +29,7 @@ public class MatchesService {
             config.routes.before(context -> context.header("X-Node", nodeId));
             config.routes.get("/health", context -> context.result("OK"));
             addOperations(config.routes);
-            addFailures(config.routes, new FailureEndPoint());
+            addFailures(config.routes, new FailureHandler());
         });
     }
 
@@ -45,7 +45,7 @@ public class MatchesService {
                 new JoinRoomOperation(authentication, rooms, serializer))::execute);
     }
 
-    private void addFailures(RoutesConfig routes, FailureEndPoint failures) {
+    private void addFailures(RoutesConfig routes, FailureHandler failures) {
         routes.exception(OperationException.class, failures::handle);
         routes.exception(Exception.class, failures::handleUnexpected);
     }

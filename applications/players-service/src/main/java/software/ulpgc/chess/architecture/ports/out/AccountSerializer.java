@@ -6,7 +6,7 @@ import software.ulpgc.chess.architecture.model.User;
 
 public interface AccountSerializer {
     String serializeRegistration(User user, Player player);
-    String serializeOpened(Session session);
-    String serializeActive(Session session);
+    String serializeOpenedSession(Session session);
+    String serializeActiveSession(Session session);
     String serialize(Player player);
 }

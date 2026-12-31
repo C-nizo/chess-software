@@ -24,7 +24,7 @@ public class JsonGameHistorySerializer implements GameSerializer {
     public String serialize(Game game) {
         Iterator<Position> iterator = game.iterator();
         String initialPosition = positions.serialize(iterator.next());
-        return gson.toJson(new GameHistory(
+        return gson.toJson(new GameHistoryView(
                 game.id().value(),
                 game.participants().white().value(),
                 game.participants().black().value(),
@@ -34,17 +34,17 @@ public class JsonGameHistorySerializer implements GameSerializer {
         ));
     }
 
-    private List<Entry> entriesOf(List<Move> moves, Iterator<Position> positionsAfter) {
-        List<Entry> entries = new ArrayList<>();
+    private List<HistoryEntry> entriesOf(List<Move> moves, Iterator<Position> positionsAfter) {
+        List<HistoryEntry> entries = new ArrayList<>();
         for (Move move : moves)
-            entries.add(new Entry(entries.size() + 1, notation.format(move), positions.serialize(positionsAfter.next())));
+            entries.add(new HistoryEntry(entries.size() + 1, notation.format(move), positions.serialize(positionsAfter.next())));
         return entries;
     }
 
-    private record GameHistory(String id, String white, String black, String createdAt,
-                               String initialPosition, List<Entry> moves) {
+    private record GameHistoryView(String id, String white, String black, String createdAt,
+                               String initialPosition, List<HistoryEntry> moves) {
     }
 
-    private record Entry(int number, String move, String position) {
+    private record HistoryEntry(int number, String move, String position) {
     }
 }

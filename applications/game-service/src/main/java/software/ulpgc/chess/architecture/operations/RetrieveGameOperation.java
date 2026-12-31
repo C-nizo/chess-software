@@ -18,6 +18,6 @@ public class RetrieveGameOperation implements Operation {
     @Override
     public Output execute(Input input) {
         authentication.playerIn(input);
-        return Output.ok(serializer.serialize(games.get(new GameId(input.require("id")))));
+        return Output.ok(serializer.serialize(games.require(new GameId(input.require("id")))));
     }
 }

@@ -54,11 +54,11 @@ class ReplayControls extends JPanel {
         replay.map(current -> current.at(step)).ifPresent(this::show);
     }
 
-    private FlatButton button(String text, String name, String description, String key, UnaryOperator<Replay> step) {
+    private FlatButton button(String text, String name, String description, String key, UnaryOperator<Replay> navigation) {
         FlatButton button = FlatButton.secondary(text, name);
         button.setToolTipText(description);
         button.getAccessibleContext().setAccessibleName(description);
-        button.addActionListener(event -> replay.map(step).ifPresent(this::show));
+        button.addActionListener(event -> replay.map(navigation).ifPresent(this::show));
         registerKeyboardAction(event -> button.doClick(), KeyStroke.getKeyStroke(key), JComponent.WHEN_IN_FOCUSED_WINDOW);
         return button;
     }

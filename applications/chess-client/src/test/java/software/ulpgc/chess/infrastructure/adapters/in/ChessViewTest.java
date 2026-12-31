@@ -56,7 +56,7 @@ class ChessViewTest {
         assertEquals(CODE.value(), textOf(view, "room-code"));
         click(view, "back");
         type(view, "code", CODE.value());
-        click(view, "join");
+        click(view, "enter");
         waitUntil(() -> has(view, "role"));
         assertEquals("Juegas con blancas", textOf(view, "role"));
         assertEquals(0, onScreen(service::joins));
@@ -92,7 +92,7 @@ class ChessViewTest {
         waitUntil(() -> viewOf(white).isDestination(Square.at("e3")));
         press(white, "e3");
         waitUntil(() -> textOf(black, "status").equals("Es tu turno."));
-        assertEquals(Side.Black, viewOf(black).bottom());
+        assertEquals(Side.Black, viewOf(black).bottomSide());
     }
 
     @Test
@@ -102,7 +102,7 @@ class ChessViewTest {
         waitUntil(() -> textOf(panel, "status").equals("Turno de alice."));
         press(panel, "e2");
         press(panel, "e3");
-        assertEquals(Optional.empty(), viewOf(panel).selected());
+        assertEquals(Optional.empty(), viewOf(panel).selectedSquare());
         assertEquals(List.of(), onScreen(service::moves));
         assertEquals("Observando: no puedes mover", textOf(panel, "role"));
     }

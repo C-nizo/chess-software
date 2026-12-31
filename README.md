@@ -227,7 +227,7 @@ El ejemplo es `game-service`; los otros dos siguen el mismo esquema. Las flechas
 ```mermaid
 flowchart LR
     subgraph adaptersIn["infrastructure.adapters.in"]
-        endpoint["OperationEndPoint<br/>JavalinContextInput<br/>FailureEndPoint"]
+        endpoint["OperationEndPoint<br/>JavalinContextInput<br/>FailureHandler"]
     end
     subgraph core["architecture"]
         portIn(["ports.in<br/>Operation"])
@@ -270,7 +270,7 @@ flowchart LR
         clientPortOut(["ports.out<br/>ChessService"])
     end
     subgraph clientOut["infrastructure.adapters.out"]
-        clientHttp["HttpChessService<br/>JsonHttpClient<br/>FenBoardReader"]
+        clientHttp["HttpChessService<br/>JsonHttpClient<br/>FenBoardDeserializer"]
     end
     subgraph clientTest["Sólo en pruebas"]
         fake["FakeChessService"]
@@ -368,6 +368,8 @@ classDiagram
 - Movimiento y captura de todas las piezas, y turno alterno.
 - Enroque corto y largo, captura al paso y promoción a dama, torre, alfil o caballo.
 - Jaque, prohibición de dejar al propio rey en jaque, jaque mate y ahogado.
+
+Es un subconjunto de las reglas oficiales. La partida sólo termina por jaque mate o por ahogado; lo que queda fuera se indica en [Límites conocidos](#límites-conocidos).
 
 ## Modelo de datos
 
@@ -474,10 +476,10 @@ Todas las rutas de salas exigen la cabecera `Authorization: Bearer <token>` y ni
 | `POST /matches/rooms/{id}/join` | Unirse con el código; el segundo jugador juega con negras | 200; sala |
 | `GET /matches/rooms/{id}` | Consultar una sala | 200; sala |
 
-`status` es `WAITING` mientras falta el segundo jugador y `READY` cuando está completa. `black` sólo aparece en las salas completas:
+`black` sólo aparece cuando la sala está completa, es decir, cuando ya tiene segundo jugador:
 
 ```json
-{"id": "K7M2QX4B", "status": "READY", "white": "player-1", "black": "player-2"}
+{"id": "K7M2QX4B", "white": "player-1", "black": "player-2"}
 ```
 
 | Código | Errores |
@@ -565,14 +567,14 @@ El único argumento es la dirección de entrada a los servicios. El cliente sól
 mvn test
 ```
 
-Son 266 y no necesitan Docker ni otros servicios. GitHub Actions las repite en cada publicación.
+Son 280 y no necesitan Docker ni otros servicios. GitHub Actions las repite en cada publicación.
 
 | Módulo | Pruebas | Qué comprueban |
 |---|---|---|
 | `game-service` | 147 | Reglas, conteo de jugadas legales frente a valores conocidos, FEN, casos de uso, API, persistencia y reinicio |
 | `players-service` | 46 | Registro, sesiones, baja, contraseñas y API |
 | `matches-service` | 26 | Salas, uniones simultáneas y API |
-| `chess-client` | 47 | Interacciones, reproducción e interfaz con un doble del servidor, y adaptador HTTP |
+| `chess-client` | 61 | Código de sala, interacciones, reproducción e interfaz con un doble del servidor, y adaptador HTTP |
 
 Los dobles de prueba sustituyen puertos sin cambiar el núcleo: `InMemoryGameStore` por SQLite y `FakeChessService` por los servicios web.
 
@@ -610,7 +612,7 @@ Respuestas obtenidas en esa misma ejecución. Tras las cinco primeras, la partid
 
 **Reglas**
 
-- No se adjudican tablas por repetición, por la regla de los 50 movimientos ni por material insuficiente, aunque se conservan los contadores de FEN.
+- No se adjudican tablas por repetición, por las reglas de los 50 y los 75 movimientos ni por material insuficiente. Los contadores de FEN se actualizan en cada jugada, pero no terminan la partida.
 - No hay reloj, abandono, oferta de tablas ni inteligencia artificial.
 
 **Usuarios y seguridad**
@@ -641,4 +643,4 @@ Respuestas obtenidas en esa misma ejecución. Tras las cinco primeras, la partid
 - Sólo `players-service` tiene réplica, y ambas instancias comparten un archivo del mismo equipo. Protege de la caída de un proceso, no de la del equipo.
 - Un servicio que se recupera tarda unos 10 segundos en volver a recibir peticiones.
 - `host.docker.internal` requiere Docker Desktop.
-- En Windows se han observado bloqueos ocasionales de la red local, de unos 10 segundos cada uno y a veces varios seguidos. Mientras duran, el cliente avisa y conserva el tablero; después continúa solo. Conviene arrancar los servicios con antelación y comprobar que responden.
+- En Windows se han observado bloqueos ocasionales de la red local, normalmente de unos 10 segundos, aunque se ha llegado a observar uno de unos 40. Mientras duran, el cliente avisa y conserva el tablero; después continúa solo. Conviene arrancar los servicios con antelación y comprobar que responden.

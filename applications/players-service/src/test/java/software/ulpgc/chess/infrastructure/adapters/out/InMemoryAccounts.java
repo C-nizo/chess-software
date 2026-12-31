@@ -35,7 +35,7 @@ public class InMemoryAccounts implements UserStore, SessionStore {
 
     @Override
     public synchronized void deactivate(UserId id) {
-        users.computeIfPresent(id, (key, user) -> new User(id, user.player(), user.password(), false));
+        users.computeIfPresent(id, (key, user) -> new User(id, user.player(), user.passwordHash(), false));
     }
 
     @Override

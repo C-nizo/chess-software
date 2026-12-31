@@ -12,17 +12,17 @@ public class InMemoryGameStore implements GameStore {
 
     @Override
     public synchronized Optional<String> load(GameId id) {
-        return Optional.ofNullable(games.get(id)).map(Entry::game);
+        return Optional.ofNullable(games.get(id)).map(Entry::serializedGame);
     }
 
     @Override
-    public synchronized boolean save(GameId id, String game, int version) {
+    public synchronized boolean save(GameId id, String serializedGame, int version) {
         int current = games.containsKey(id) ? games.get(id).version() : -1;
         if (current != version - 1) return false;
-        games.put(id, new Entry(game, version));
+        games.put(id, new Entry(serializedGame, version));
         return true;
     }
 
-    private record Entry(String game, int version) {
+    private record Entry(String serializedGame, int version) {
     }
 }

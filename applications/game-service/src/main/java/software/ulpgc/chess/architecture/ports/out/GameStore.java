@@ -6,5 +6,5 @@ import java.util.Optional;
 
 public interface GameStore {
     Optional<String> load(GameId id);
-    boolean save(GameId id, String game, int version);
+    boolean save(GameId id, String serializedGame, int version);
 }
